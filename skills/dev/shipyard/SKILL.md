@@ -41,6 +41,7 @@ A round ends only when its tickets are done, blocked on something only the user 
 - **Implementation worker:** read [implementation.md](references/implementation.md). Run only tests and checks related to the ticket's behavior and affected dependencies; full-suite execution belongs to the coordinator's CI/integration stage.
 - **Advisor:** answer the bounded question using current evidence. Remain read-only, return actionable findings, and finish without spawning helpers. Read [verification.md](references/verification.md) only when test/acceptance policy is the question.
 - **Merge / deploy / cleanup:** read [delivery.md](references/delivery.md) before publishing, merging, deploying, or deleting a task branch.
+- **Round close:** record each role's outcomes in the [role scorecard](references/scorecard.md) and act on its report before the lessons harvest; a fast-lane-only round has nothing to score.
 
 ## Rarely needed
 
