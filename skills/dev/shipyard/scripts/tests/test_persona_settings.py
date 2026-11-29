@@ -169,6 +169,18 @@ class PersonaSettingsTests(unittest.TestCase):
                 self.assertIn('## Stage prompt', text)
                 self.assertNotIn('http', text, 'Built-in profiles cite no person or source link')
 
+    def test_every_role_has_a_contract_linked_from_its_profile(self):
+        roles = SKILL / 'references/roles'
+        for profile in sorted((SKILL / 'references/personas').glob('*.md')):
+            with self.subTest(role=profile.stem):
+                self.assertIn(f'(../roles/{profile.stem}.md)', profile.read_text())
+                contract = (roles / f'{profile.stem}.md').read_text()
+                for heading in ('## Receives', '## Must\n', '## Must not', '## Done when', '## Returns up'):
+                    self.assertIn(heading, contract)
+        common = (roles / 'README.md').read_text()
+        self.assertIn('Common brief header', common)
+        self.assertIn('Common result block', common)
+
 
 if __name__ == '__main__':
     unittest.main()

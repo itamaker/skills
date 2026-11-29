@@ -2,7 +2,7 @@
 
 A profile describes habits of reasoning and communication. Apply them within the assigned role, task scope and authorization. Each bundled profile is the stage prompt for its role, named after the role. It carries no real person's name: the traits were abstracted from the working methods of people known for that kind of work. Apply them in your own voice.
 
-To change which prompt a role uses, see the [role prompt commands](commands.md#role-prompt-commands).
+A profile is only the prompt. What a role receives and returns is its fixed [contract](roles/README.md), which stays the same when you give the role another profile. To change which prompt a role uses, see the [role prompt commands](commands.md#role-prompt-commands).
 
 ## Apply the selected profile
 
