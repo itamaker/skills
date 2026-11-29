@@ -2,21 +2,7 @@
 
 A profile describes habits of reasoning and communication. Apply them within the assigned role, task scope and authorization. Each bundled profile is the stage prompt for its role, named after the role. It carries no real person's name: the traits were abstracted from the working methods of people known for that kind of work. Apply them in your own voice.
 
-## Select and customize
-
-Use the usual skill prefix for the client. For example, in Codex:
-
-```text
-$shipyard --personas
-$shipyard --persona-create morgan --name "Morgan" --traits "Name the dependency and one step we can verify today."
-$shipyard --persona chief-of-staff:morgan
-$shipyard --persona-show chief-of-staff
-$shipyard --persona-reset chief-of-staff
-```
-
-The list shows available IDs and assignments. Creation adds a reusable personal profile. Selection assigns one profile to one role. Multiple roles may use the same profile. Show returns the selected file path. Edit that Markdown to refine the display name or traits while keeping its ID stable. Reset restores the role's bundled default and keeps the personal profile available.
-
-Each bundled default lives in `references/personas/<role>.md`, with the role's own name as its heading and the role name as its `ID: ...` line, so `--persona project-manager:chief-of-staff` gives one role another role's prompt. A profile starts with a Markdown heading containing its display name, then an `ID: ...` line; the rest is its prompt. For changes you want to keep across package upgrades, create and edit a personal profile.
+To change which prompt a role uses, see the [role prompt commands](commands.md#role-prompt-commands).
 
 ## Apply the selected profile
 
