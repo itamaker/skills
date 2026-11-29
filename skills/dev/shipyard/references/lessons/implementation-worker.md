@@ -45,6 +45,15 @@ lessons:
   - id: iw-015
     added: 2026-11-29
     status: active
+  - id: iw-016
+    added: 2026-11-29
+    status: active
+  - id: iw-017
+    added: 2026-11-29
+    status: active
+  - id: iw-018
+    added: 2026-11-29
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -156,3 +165,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Retrying the failed step in a loop, or stalling all work until the step succeeds.
 - Do instead: Continue with work that does not need the failed step, defer the step to the end, and report the exact failure (what failed, with what error) instead of retrying.
 - Why: Loop-retries burn the round and can mask a degraded service as a transient; local work keeps the round moving and the exact error tells the coordinator what is actually blocked.
+
+## [iw-016] Prove a check harness can fail before trusting its pass
+
+- Trigger: A check harness pipes a test runner's output through a formatter or logger and prints a success marker.
+- Pattern: Trusting the success marker while the pipeline's exit status comes from the last command, so a failing suite still prints success and exits zero.
+- Do instead: Run the pipeline under a shell with pipefail — or capture the runner's exit status explicitly when the final stage can exit early — and prove the harness can fail by deliberately breaking one assertion and confirming a non-zero exit with no success marker.
+- Why: A harness that cannot fail is not a gate; it certifies broken work as passing.
+
+## [iw-017] A timing-sensitive test needs margin, not just a green run on a quiet machine
+
+- Trigger: A test with a bounded retry or timeout budget over shared, serialised work.
+- Pattern: Passing the test on a quiet machine and calling it green, while under normal load it sits one attempt from its budget edge.
+- Do instead: Measure the margin under load (attempts consumed vs budget, per-operation hold time vs total work) and widen the budget or shrink the work until the test passes with headroom.
+- Why: Load is the normal condition, not the exception; a test with no margin fails exactly when the suite needs it most.
+
+## [iw-018] Pin a negative control's baseline to a fixed pre-feature commit
+
+- Trigger: A differential check compares a target against a baseline control that is meant to predate the feature.
+- Pattern: Defaulting the baseline to the moving main branch, so the control silently stops being pre-feature the moment the feature merges.
+- Do instead: Pin the baseline control to a fixed pre-feature commit (or an explicit snapshot), and assert on every run that the check is using the pin rather than the moving default.
+- Why: A negative control that has quietly absorbed the feature proves nothing — it passes whether or not the feature works.

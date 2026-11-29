@@ -3,6 +3,9 @@ lessons:
   - id: cw-001
     added: 2026-11-24
     status: active
+  - id: cw-002
+    added: 2026-11-29
+    status: active
 ---
 
 # CI-worker lessons
@@ -16,3 +19,10 @@ work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The check intermittently fails on a binary that provably satisfies it — a SIGPIPE race: the producer dies on a closed pipe as grep exits.
 - Do instead: Capture the producer's output to a variable or file first, then grep the captured output.
 - Why: The failure reads as a product defect and burns a re-run, while the product was never at fault.
+
+## [cw-002] Auto-retry only the one named known flake
+
+- Trigger: A harness or CI step retries a failing check to absorb a known flake.
+- Pattern: Retrying any failure, so a real regression gets absorbed and reported as a pass.
+- Do instead: Retry only the one named known-flaky check, and only when it is the sole failure; any other failure exits non-zero immediately.
+- Why: A blanket retry reintroduces exactly the masking the retry was meant to work around — the flake hides, and so does everything else.

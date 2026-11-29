@@ -18,6 +18,9 @@ lessons:
   - id: pm-006
     added: 2026-11-25
     status: active
+  - id: pm-007
+    added: 2026-11-29
+    status: active
 ---
 
 # Project-manager lessons
@@ -66,3 +69,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Stalling the round waiting for the channel, or merging the work unreviewed.
 - Do instead: Verify the work yourself where the rules allow, record exactly what could not be independently reviewed, and report the block upward.
 - Why: A blocked channel is not a review, but it is also not a reason to freeze the round — the work can still be checked within authority and the gap made explicit.
+
+## [pm-007] Verify the branch tip, the tree, and the commit's file list before merging
+
+- Trigger: Merging a lane branch after a fix-up round or after any incident touching the worktree.
+- Pattern: Merging on the strength of the worker's report without checking the branch tip, the tree, and the commit's file list yourself.
+- Do instead: Before merging, verify the branch tip matches the reported commit, the tree is clean, and the commit's file list contains exactly the lane's files — a stray staged change or a restored worktree can otherwise land silently.
+- Why: The merge is the last gate; a wrong tip, a dirty tree, or a swept-in unrelated change becomes main's history.
