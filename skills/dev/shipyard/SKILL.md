@@ -7,7 +7,7 @@ description: Coordinate agent development across Codex and Claude Code, with par
 
 The main conversation owns the user's goal, priorities, integration, and final acceptance. Handle small tasks directly; introduce workers or a PM only when their independent work saves more time than the handoff costs.
 
-If the text after the skill name (`/shipyard`, `/itamaker-skills:shipyard` in the Claude plugin, or `$shipyard`) begins with `--`, follow [commands.md](references/commands.md) first and pass the literal arguments to the flat-parameter helper. Do not reinterpret malformed flags as natural language or interpolate them into shell code. With no parameters, continue the normal workflow; natural-language requests remain available.
+If the text after the skill name (`/shipyard`, `/itamaker-skills:shipyard` in the Claude plugin, or `$shipyard`) begins with `--`, follow [commands.md](references/commands.md) first and pass the literal arguments to the flat-parameter helper. Do not reinterpret malformed flags as natural language or interpolate them into shell code. With nothing after the skill name, ship the current changes: follow [ship the current changes](references/delivery.md#ship-the-current-changes). Natural-language requests remain available.
 
 ## Entry checklist
 
@@ -58,4 +58,4 @@ Delegate a bounded context packet: objective, source requirement, owned files/in
 
 Use available slots, API quotas, and local test capacity; queue when constrained and reserve capacity for required reviews. Reuse the same role for follow-up on unchanged context. Return changed files, revision/PR, exact checks and outcomes, blockers, and the next action; keep logs in artifacts and quote only relevant failure lines.
 
-Reuse passing checks and reviews for unchanged evidence at the same revision and environment. Re-run checks affected by later changes. Stop retries on an unchanged failure and route the evidence to the coordinator. Installation or invocation of this skill does not grant permission to push, merge, deploy, or delete unrelated branches; only the user does, case by case or through a standing delivery policy they stated.
+Reuse passing checks and reviews for unchanged evidence at the same revision and environment. Re-run checks affected by later changes. Stop retries on an unchanged failure and route the evidence to the coordinator. Installation or invocation of this skill does not grant permission to push, merge, deploy, or delete unrelated branches; only the user does, case by case or through a standing delivery policy they stated. A bare `/shipyard` typed by the user is their request to commit, push a task branch and open a PR for the current changes; merging and deploying still follow the delivery policy.

@@ -90,23 +90,34 @@ def bridge(text):
         raise CommandError('Unknown host client')
     raw = data['arguments']
     if not raw.strip():
-        return [], None
+        return context_flags(data), None
     if not raw.lstrip().startswith('--'):
         return None, raw
     arguments = shlex.split(raw)
     private = {f'--{key.replace("_", "-")}' for key in CONTEXT}
     if any(token.split('=', 1)[0] in private or token == '--input-json' for token in arguments):
         raise CommandError('Host context must be provided by the bridge, not embedded in skill arguments')
-    context = []
+    return [*context_flags(data), *arguments], None
+
+
+def context_flags(data):
+    flags = []
     for key in sorted(CONTEXT):
         if key in data:
             flag = f'--{key.replace("_", "-")}'
             if isinstance(data[key], bool):
                 if data[key]:
-                    context.append(flag)
+                    flags.append(flag)
             else:
-                context.extend([flag, data[key]])
-    return [*context, *arguments], None
+                flags.extend([flag, data[key]])
+    return flags
+
+
+def ship(path):
+    spec = importlib.util.spec_from_file_location('shipyard_ship_changes', Path(__file__).with_name('ship_changes.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.inspect(path)
 
 
 def assignment(value):
@@ -142,13 +153,16 @@ def handle(argv, *, backend=None, cwd=None, input_text=None):
     elif '--input-json' in argv:
         raise CommandError('--input-json must be the only outer option')
     if not argv:
-        return {'mode': 'delivery'}
+        return ship(cwd)
     if not argv[0].startswith('--'):
         return {'mode': 'natural', 'text': ' '.join(argv)}
     command = parser()
     if '--help' in argv:
         return {'mode': 'help', 'text': command.format_help()}
     args = command.parse_args(argv)
+    host_only = {f'--{key.replace("_", "-")}' for key in CONTEXT}
+    if getattr(args, '_seen_options', set()) <= host_only:
+        return ship(args.project or cwd)
     if any((args.personas, args.persona_show, args.persona, args.persona_create,
             args.persona_reset, args.name is not None, args.traits is not None)):
         spec = importlib.util.spec_from_file_location('shipyard_personas', Path(__file__).with_name('persona_settings.py'))

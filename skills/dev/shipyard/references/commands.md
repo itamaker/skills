@@ -63,7 +63,7 @@ The skill host supplies the active client and established authorized project. It
 
 1. Put a JSON object into a temporary file using a structured Write/apply-patch tool: `arguments` is the literal tail after the skill name, `client` is `codex` or `claude`, and `project` is the established authorized root. Optional controlled fields are `user_config`, `trust_project`, and `no_project_settings`.
 2. Run the fixed helper path with `--input-json`, redirecting stdin from that generated temporary path. No user argument text belongs in the shell command itself.
-3. Interpret the result's mode. `delivery` continues the original workflow; `natural` follows the natural-language configuration/delivery path. `settings`/`config` report the helper result. `task_override_intent`/`next_override_intent` update only the coordinator task record when `record=true`; status intents query that record without consumption.
+3. Interpret the result's mode. `ship` is the read-only report for a bare invocation; follow [ship the current changes](delivery.md#ship-the-current-changes); `natural` follows the natural-language configuration/delivery path. `settings`/`config` report the helper result. `task_override_intent`/`next_override_intent` update only the coordinator task record when `record=true`; status intents query that record without consumption.
 
 The JSON bridge rejects duplicate/unknown keys and embedded host-context flags. Tokenization uses `shlex` without shell evaluation. A direct backend call can use literal argv and private `--client`, `--project`, and `--user-config` options; these context options are not the daily skill interface. Outside Git, a project write needs an explicit authorized project path; it never falls back to a personal save.
 
