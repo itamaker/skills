@@ -57,6 +57,12 @@ lessons:
   - id: iw-019
     added: 2026-11-29
     status: active
+  - id: iw-020
+    added: 2026-11-30
+    status: active
+  - id: iw-021
+    added: 2026-11-30
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -180,7 +186,7 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 
 - Trigger: A test with a bounded retry or timeout budget over shared, serialised work.
 - Pattern: Passing the test on a quiet machine and calling it green, while under normal load it sits one attempt from its budget edge.
-- Do instead: Measure the margin under load (attempts consumed vs budget, per-operation hold time vs total work) and widen the budget or shrink the work until the test passes with headroom.
+- Do instead: Measure the margin under load (attempts consumed vs budget, per-operation hold time vs total work) and widen the budget or shrink the work until the test passes with headroom; for scheduled or recurring behavior, also coalesce overlapping runs and design the test to be load-insensitive rather than merely raising the timeout.
 - Why: Load is the normal condition, not the exception; a test with no margin fails exactly when the suite needs it most.
 
 ## [iw-018] Pin a negative control's baseline to a fixed pre-feature commit
@@ -196,3 +202,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Passing a path that was never created, so the tool fails opening files inside it and the failure reads as a code or build defect.
 - Do instead: Create every scratch or temp directory the run names before invoking it, and fail fast with a clear message if a named directory is missing.
 - Why: A missing directory is an environment defect, but its error signature mimics a code defect and burns a full re-run plus triage.
+
+## [iw-020] Verify a harness fixture is unchanged after a break run
+
+- Trigger: A differential harness deliberately breaks the feature and re-runs.
+- Pattern: Trusting the pass while the break run itself wrote into the fixture, so the evidence no longer describes the intended fixture.
+- Do instead: Verify the fixture is unchanged after the break run; if it drifted, remove the drift and re-run clean before trusting the result.
+- Why: A harness that mutates its own evidence certifies a fixture that was never tested.
+
+## [iw-021] Log or count malformed input rows instead of silently dropping them
+
+- Trigger: A parser reads rows from an external source.
+- Pattern: Silently skipping rows that fail to parse, so a bad line vanishes without a trace.
+- Do instead: Log or count every malformed row, so a bad input line is visible in the output or metrics instead of disappearing.
+- Why: A silently dropped row is indistinguishable from a row that never existed, and the data loss is discovered only when someone notices the count is short.

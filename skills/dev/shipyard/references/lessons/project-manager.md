@@ -24,6 +24,9 @@ lessons:
   - id: pm-008
     added: 2026-11-29
     status: active
+  - id: pm-009
+    added: 2026-11-30
+    status: active
 ---
 
 # Project-manager lessons
@@ -49,7 +52,7 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 
 - Trigger: Two parallel lanes touch the same shared file.
 - Pattern: Merging both and treating the conflict resolution as mechanical.
-- Do instead: Merge sequentially; the coordinator resolves the conflict at merge time and re-verifies the merged result (tests plus the shared invariant the file expresses).
+- Do instead: Merge sequentially; the coordinator resolves the conflict at merge time and re-verifies the merged result (tests plus the shared invariant the file expresses); apply the advisor's stated resolution recipe exactly, and re-verify every call site the conflict touched, not just the merged file.
 - Why: A conflict in a shared file is where two lanes' assumptions meet, and only the merged result shows whether both still hold.
 
 ## [pm-004] "Ready for review" is a request for review, not a review
@@ -86,3 +89,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Reporting the failure as a regression and re-running or re-opening work before checking whether the environment changed.
 - Do instead: Check the failure signature first — missing files or directories, missing tools, unavailable services, a replaced machine — and only treat it as a code failure once the environment is ruled out.
 - Why: Environment defects are the commonest cause of a green-to-red flip on unchanged code, and acting on them as regressions wastes the round.
+
+## [pm-009] A conditional verdict caused only by an unrun check is completed by the coordinator, not re-asked
+
+- Trigger: A reviewer's verdict is conditional only because the reviewer could not run the checks.
+- Pattern: Sending the work back for another review round, or treating the conditional verdict as a block.
+- Do instead: The coordinator runs those checks itself and records the substitution explicitly; a file-only re-review does not block a merge the coordinator has independently verified.
+- Why: The review itself was delivered and only its execution was missing; re-asking the reviewer re-runs the whole review for a gap the coordinator can close directly.
