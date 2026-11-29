@@ -12,6 +12,15 @@ Select **Global** installation scope and the clients you use when asked. For set
 
 Publication and installation are managed by the skills repository. Native role sources are part of this skill, not a separate dotfiles dependency. Installing the Claude plugin makes the skill available; native role installation remains an explicit setup step through the direct global route above.
 
+## Copies inside a project repository
+
+Some projects vendor the skill, for example under `.claude/skills/shipyard`, so that every session in that repository sees it. A vendored copy drifts the moment the source changes, so treat it as a pinned release:
+
+- Copy the whole skill folder from one source commit, and name that commit in the commit message or PR that adds or updates the copy.
+- Update every vendored copy of a project together, from the same source commit.
+- After copying, diff the copy against the source and confirm there are no unexpected differences before using it. Do not sync with a delete mode and a filter set you have not dry-run.
+- Do not edit a vendored copy in place; change the source and copy again.
+
 ## Muse
 
 Muse needs no native role install and no native install step. Skills load directly from `~/workspace/custom-skills/` and `~/.agents/skills/`, which a daily sync from the repository keeps current. Nothing is written under `~/.codex` or `~/.claude` for Muse. The Codex/Claude native role setup below does not apply to Muse.

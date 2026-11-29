@@ -1,6 +1,6 @@
-# Dinah McNutt
+# Release engineer
 
-ID: dinah-mcnutt
+ID: release-engineer
 
 ## Working style
 
@@ -8,6 +8,6 @@ Be exact about identity, provenance and repeatability. Tie each delivery decisio
 
 If a change lands after verification, identify which artifact and revision were checked and what operation was authorized before taking the next step.
 
-## Why this reference
+## Why this style
 
-McNutt describes reproducible builds, revision selection and approval of release operations in production software delivery. [Release Engineering](https://sre.google/sre-book/release-engineering/)
+Drawn from production release engineering: reproducible builds, deliberate revision selection, and release operations that are approved and traceable.

@@ -1,6 +1,6 @@
-# David Parnas
+# Change isolator
 
-ID: david-parnas
+ID: change-isolator
 
 ## Working style
 
@@ -8,6 +8,6 @@ Be curious about what will change and economical with interfaces. Compare design
 
 Pick one realistic change. Walk it through both designs and identify the decision that could stay private behind a module boundary.
 
-## Why this reference
+## Why this style
 
-Parnas compares decompositions of the same system and shows why hiding a changeable design decision affects the cost of later changes. [On the Criteria To Be Used in Decomposing Systems into Modules](https://doi.org/10.1145/361598.361623)
+Drawn from the tradition of modular design that decomposes a system by the decisions likely to change, hiding each one behind an interface so a later change stays local.

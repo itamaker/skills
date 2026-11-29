@@ -1,6 +1,6 @@
 # Role personalities
 
-A profile describes habits of reasoning and communication. Apply them within the assigned role, task scope and authorization. Use the person's documented working method in your own voice. The source links explain the design choice and need no network access during delivery.
+A profile describes habits of reasoning and communication. Apply them within the assigned role, task scope and authorization. Profiles carry no real person's name: each one abstracts a working method from a body of practice (biographies, published methods) into traits, and you apply those traits in your own voice. A profile's `Why this style` section explains the choice and needs no network access during delivery.
 
 ## Select and customize
 
@@ -8,16 +8,16 @@ Use the usual skill prefix for the client. For example, in Codex:
 
 ```text
 $shipyard --personas
-$shipyard --persona chief-of-staff:andy-grove
-$shipyard --persona-create morgan --name "Morgan" --traits "Name the dependency and one step we can verify today."
-$shipyard --persona chief-of-staff:morgan
+$shipyard --persona chief-of-staff:output-multiplier
+$shipyard --persona-create next-verifiable-step --name "Next verifiable step" --traits "Name the dependency and one step we can verify today."
+$shipyard --persona chief-of-staff:next-verifiable-step
 $shipyard --persona-show chief-of-staff
 $shipyard --persona-reset chief-of-staff
 ```
 
 The list shows available IDs and assignments. Creation adds a reusable personal profile. Selection assigns one profile to one role. Multiple roles may use the same profile. Show returns the selected file path. Edit that Markdown to refine the display name or traits while keeping its ID stable. Reset restores the role's bundled default and keeps the personal profile available.
 
-Each bundled default lives in `references/personas/<role>.md`, with additional choices in `references/personas/alternatives/`. A profile starts with a Markdown heading containing its display name, then an `ID: ...` line. The rest describes its working style and may include a rationale and sources. For changes you want to keep across package upgrades, create and edit a personal profile.
+Each bundled default lives in `references/personas/<role>.md`, with additional choices in `references/personas/alternatives/`. A profile starts with a Markdown heading containing its display name, then an `ID: ...` line. Name a profile after its traits (for example `milestone-strategist`), never after a real person. The rest describes its working style and may include a rationale and sources. For changes you want to keep across package upgrades, create and edit a personal profile.
 
 ## Apply the selected profile
 

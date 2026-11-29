@@ -11,7 +11,8 @@ An illustrative mock-up, not a recording. [Watch it as MP4](./assets/shipyard-de
 - **Delegation with clear ownership.** Every task gets one coordinator and a bounded brief: objective, owned files, interfaces, dependencies, acceptance and the checks to run. Parallel tickets in one repository need separate worktrees.
 - **Scoped checks.** Workers run only the tests tied to their ticket. The full suite belongs to the coordinator's CI and integration stage, and passing checks and reviews are reused while the revision and environment are unchanged.
 - **Model and effort per stage.** One central policy picks the model and effort by task and risk. You can override it for one task, for the next worker, for a project or for yourself.
-- **Delivery that stays inside your authorization.** Branches are pushed without force and as Draft PRs only when you authorized it. Opening a PR never implies merge or deploy.
+- **Delivery that stays inside your authorization.** Branches are pushed without force and as Draft PRs only when you authorized it. Opening a PR never implies merge or deploy. Say once how delivery should go (for example "merge to dev yourself once checks and reviews pass") and Shipyard records it as a delivery policy and stops asking; production, secrets and spending still wait for you.
+- **Deploys that are confirmed, not assumed.** When a merge deploys, the slice is done only once the merged commit is shown serving in that environment, and the coordinator keeps working through CI and deploys instead of stopping to wait.
 - **Safe cleanup.** After an authorized merge, a helper script deletes the merged branch only when every guard passes and otherwise leaves it as `cleanup-pending` with the reason.
 
 ## Quick start
@@ -37,12 +38,12 @@ Plain requests also work: "use deep for this task", "next worker: model=sonnet, 
 
 In ask mode, the Chief of Staff gives the user 60 seconds to respond to a proposed role replacement. Silence allows that specific handoff. Any reply interrupts the default. See the [replacement window](references/replacement-window.md) for timing and recovery.
 
-Each role has an editable [Markdown profile](references/personas/). The Chief of Staff starts with Elon Musk's emphasis on milestones that enable each other. Switch to Andy Grove's focus on team output, or create a profile with your own name and traits:
+Each role has an editable [Markdown profile](references/personas/). Profiles carry no real person's name; each abstracts a working method into traits. The Chief of Staff starts as `milestone-strategist`, which picks milestones for what they unlock. Switch to `output-multiplier`, which focuses on team output, or create a profile with your own name and traits:
 
 ```text
-/shipyard --persona chief-of-staff:andy-grove
-/shipyard --persona-create morgan --name "Morgan" --traits "Hear each owner, then name the decision blocking delivery."
-/shipyard --persona chief-of-staff:morgan
+/shipyard --persona chief-of-staff:output-multiplier
+/shipyard --persona-create unblock-first --name "Unblock first" --traits "Hear each owner, then name the decision blocking delivery."
+/shipyard --persona chief-of-staff:unblock-first
 /shipyard --persona-show chief-of-staff
 /shipyard --persona-reset chief-of-staff
 ```
