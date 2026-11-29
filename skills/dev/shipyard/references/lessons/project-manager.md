@@ -21,6 +21,9 @@ lessons:
   - id: pm-007
     added: 2026-11-29
     status: active
+  - id: pm-008
+    added: 2026-11-29
+    status: active
 ---
 
 # Project-manager lessons
@@ -76,3 +79,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Merging on the strength of the worker's report without checking the branch tip, the tree, and the commit's file list yourself.
 - Do instead: Before merging, verify the branch tip matches the reported commit, the tree is clean, and the commit's file list contains exactly the lane's files — a stray staged change or a restored worktree can otherwise land silently.
 - Why: The merge is the last gate; a wrong tip, a dirty tree, or a swept-in unrelated change becomes main's history.
+
+## [pm-008] Triage a green-to-red flip for environment causes before treating it as a code regression
+
+- Trigger: An independent re-run of a previously green verification fails on unchanged code.
+- Pattern: Reporting the failure as a regression and re-running or re-opening work before checking whether the environment changed.
+- Do instead: Check the failure signature first — missing files or directories, missing tools, unavailable services, a replaced machine — and only treat it as a code failure once the environment is ruled out.
+- Why: Environment defects are the commonest cause of a green-to-red flip on unchanged code, and acting on them as regressions wastes the round.

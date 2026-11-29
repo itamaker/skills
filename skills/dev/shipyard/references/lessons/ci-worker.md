@@ -6,6 +6,9 @@ lessons:
   - id: cw-002
     added: 2026-11-29
     status: active
+  - id: cw-003
+    added: 2026-11-29
+    status: active
 ---
 
 # CI-worker lessons
@@ -26,3 +29,10 @@ work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Retrying any failure, so a real regression gets absorbed and reported as a pass.
 - Do instead: Retry only the one named known-flaky check, and only when it is the sole failure; any other failure exits non-zero immediately.
 - Why: A blanket retry reintroduces exactly the masking the retry was meant to work around — the flake hides, and so does everything else.
+
+## [cw-003] Isolate temp state per concurrent test run
+
+- Trigger: Multiple test runs execute concurrently on one machine.
+- Pattern: Sharing one temp directory, so one run's stateful artifacts pollute another run's assertions and a passing test turns flaky with no code change.
+- Do instead: Give each concurrent run its own temp directory and clean it up afterwards.
+- Why: Shared temp state makes failures unreproducible and untraceable to any single change.

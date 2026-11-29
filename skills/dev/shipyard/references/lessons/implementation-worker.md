@@ -54,6 +54,9 @@ lessons:
   - id: iw-018
     added: 2026-11-29
     status: active
+  - id: iw-019
+    added: 2026-11-29
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -186,3 +189,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Defaulting the baseline to the moving main branch, so the control silently stops being pre-feature the moment the feature merges.
 - Do instead: Pin the baseline control to a fixed pre-feature commit (or an explicit snapshot), and assert on every run that the check is using the pin rather than the moving default.
 - Why: A negative control that has quietly absorbed the feature proves nothing — it passes whether or not the feature works.
+
+## [iw-019] Create every scratch directory a run names before invoking it
+
+- Trigger: A test or build run is given a custom temporary-directory path.
+- Pattern: Passing a path that was never created, so the tool fails opening files inside it and the failure reads as a code or build defect.
+- Do instead: Create every scratch or temp directory the run names before invoking it, and fail fast with a clear message if a named directory is missing.
+- Why: A missing directory is an environment defect, but its error signature mimics a code defect and burns a full re-run plus triage.
