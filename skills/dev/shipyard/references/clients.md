@@ -12,9 +12,38 @@ Select **Global** installation scope and the clients you use when asked. For set
 
 Publication and installation are managed by the skills repository. Native role sources are part of this skill, not a separate dotfiles dependency. Installing the Claude plugin makes the skill available; native role installation remains an explicit setup step through the direct global route above.
 
+## Install at session start instead of vendoring
+
+Cloud sessions read skills from the repository's `.claude/skills`. Rather than committing a copy there, install the latest release when each cloud session starts, so the repository never holds a copy that drifts. In `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {"matcher": "startup", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/install-shipyard.sh"}]}
+    ]
+  }
+}
+```
+
+And `.claude/hooks/install-shipyard.sh` (executable):
+
+```bash
+#!/usr/bin/env bash
+# Install the latest Shipyard from itamaker/skills in cloud sessions only;
+# local machines already have it from the plugin or ~/.claude/skills.
+[ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0
+cd "$CLAUDE_PROJECT_DIR" || exit 0
+npx -y skills@latest add itamaker/skills --skill shipyard -a claude-code -y --copy >/dev/null 2>&1 \
+  || echo "Shipyard install failed; continuing without it" >&2
+exit 0
+```
+
+Add `.claude/skills/shipyard/` and `skills-lock.json` to `.gitignore`. The hook needs network access to npm and GitHub; when it fails, the session starts without the skill and says so.
+
 ## Copies inside a project repository
 
-Some projects vendor the skill, for example under `.claude/skills/shipyard`, so that every session in that repository sees it. A vendored copy drifts the moment the source changes, so treat it as a pinned release:
+Where a project must vendor the skill instead, for example under `.claude/skills/shipyard`, the copy drifts the moment the source changes, so treat it as a pinned release:
 
 - Copy the whole skill folder from one source commit, and name that commit in the commit message or PR that adds or updates the copy.
 - Update every vendored copy of a project together, from the same source commit.
