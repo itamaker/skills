@@ -38,8 +38,8 @@ class PersonaSettingsTests(unittest.TestCase):
         listing = self.call('--personas')
         self.assertEqual(len(listing['roles']), 9)
         show = self.call('--persona-show', 'chief_of_staff')
-        self.assertEqual(show['profile']['id'], 'milestone-strategist')
-        self.assertEqual(show['profile']['name'], 'Milestone strategist')
+        self.assertEqual(show['profile']['id'], 'chief-of-staff')
+        self.assertEqual(show['profile']['name'], 'Chief of staff')
         self.assertTrue(Path(show['profile']['path']).is_absolute())
         self.assertFalse(self.settings.parent.exists())
 
@@ -56,25 +56,25 @@ class PersonaSettingsTests(unittest.TestCase):
         self.assertEqual(shown['selection'], 'saved')
 
     def test_cross_client_switch_and_reset_preserve_other_roles(self):
-        self.call('--client', 'codex', '--persona', 'chief-of-staff:output-multiplier')
-        self.call('--client', 'claude', '--persona', 'project-manager:milestone-strategist')
-        self.assertEqual(self.call('--client', 'claude', '--persona-show', 'chief-of-staff')['profile']['id'], 'output-multiplier')
+        self.call('--client', 'codex', '--persona', 'chief-of-staff:project-manager')
+        self.call('--client', 'claude', '--persona', 'project-manager:chief-of-staff')
+        self.assertEqual(self.call('--client', 'claude', '--persona-show', 'chief-of-staff')['profile']['id'], 'project-manager')
         result = self.call('--persona-reset', 'chief-of-staff')
         self.assertEqual(result['selection'], 'default')
-        self.assertEqual(result['profile']['id'], 'milestone-strategist')
-        self.assertEqual(json.loads(self.settings.read_text())['roles'], {'project-manager': 'milestone-strategist'})
+        self.assertEqual(result['profile']['id'], 'chief-of-staff')
+        self.assertEqual(json.loads(self.settings.read_text())['roles'], {'project-manager': 'chief-of-staff'})
 
     def test_creation_never_overwrites_existing_or_builtin(self):
         created = self.create()
         path = Path(created['profile']['path'])
         original = path.read_bytes()
-        for identity in ['custom-chief', 'milestone-strategist']:
+        for identity in ['custom-chief', 'chief-of-staff']:
             with self.assertRaises(ValueError):
                 self.create(identity)
         self.assertEqual(path.read_bytes(), original)
 
     def test_preview_mutations_create_no_files(self):
-        self.call('--persona', 'chief-of-staff:output-multiplier', '--preview')
+        self.call('--persona', 'chief-of-staff:project-manager', '--preview')
         self.call('--persona-reset', 'chief-of-staff', '--preview')
         result = self.call('--persona-create', 'custom-chief', '--name', 'Morgan', '--traits', 'Calm', '--preview')
         self.assertFalse(result['applied'])
@@ -83,10 +83,10 @@ class PersonaSettingsTests(unittest.TestCase):
     def test_invalid_commands_create_no_files(self):
         cases = [
             ['--persona', 'chief-of-staff:missing'],
-            ['--persona', 'unknown:milestone-strategist'],
+            ['--persona', 'unknown:chief-of-staff'],
             ['--persona', 'chief-of-staff:../escape'],
             ['--persona', 'chief-of-staff'],
-            ['--persona', 'chief-of-staff=milestone-strategist'],
+            ['--persona', 'chief-of-staff=chief-of-staff'],
             ['--persona-create', '../escape', '--name', 'Name', '--traits', 'Traits'],
             ['--persona-create', 'valid', '--name', 'Name'],
             ['--persona-create', 'valid', '--name', 'Name\nID: other', '--traits', 'Traits'],
@@ -109,14 +109,14 @@ class PersonaSettingsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Selected profile is missing'):
             self.call('--persona-show', 'chief-of-staff')
         result = self.call('--persona-reset', 'chief-of-staff')
-        self.assertEqual(result['profile']['id'], 'milestone-strategist')
+        self.assertEqual(result['profile']['id'], 'chief-of-staff')
 
     def test_invalid_saved_json_fails_without_replacement(self):
         self.settings.parent.mkdir(parents=True)
         raw = '{"version":1,"roles":{},"roles":{}}'
         self.settings.write_text(raw)
         with self.assertRaises(ValueError):
-            self.call('--persona', 'chief-of-staff:output-multiplier')
+            self.call('--persona', 'chief-of-staff:project-manager')
         self.assertEqual(self.settings.read_text(), raw)
 
     def test_unfinished_profile_does_not_block_other_roles_or_reset(self):
@@ -124,10 +124,10 @@ class PersonaSettingsTests(unittest.TestCase):
         self.call('--persona', 'chief-of-staff:custom-chief')
         Path(created['profile']['path']).write_text('# Work in progress\n')
         self.assertIn('custom-chief', self.call('--personas')['errors'])
-        self.assertEqual(self.call('--persona-show', 'ci-worker')['profile']['id'], 'measuring-diagnostician')
+        self.assertEqual(self.call('--persona-show', 'ci-worker')['profile']['id'], 'ci-worker')
         with self.assertRaisesRegex(ValueError, 'title, ID and behavioral content'):
             self.call('--persona-show', 'chief-of-staff')
-        self.assertEqual(self.call('--persona-reset', 'chief-of-staff')['profile']['id'], 'milestone-strategist')
+        self.assertEqual(self.call('--persona-reset', 'chief-of-staff')['profile']['id'], 'chief-of-staff')
 
     def test_symlink_custom_profile_is_rejected(self):
         profiles_dir = self.settings.parent / 'personas'
@@ -149,24 +149,24 @@ class PersonaSettingsTests(unittest.TestCase):
     def test_concurrent_selections_preserve_all_roles(self):
         roles = ['chief-of-staff', 'project-manager', 'code-advisor', 'ci-worker']
         processes = [subprocess.Popen([sys.executable, str(SKILL / 'scripts/shipyard.py'),
-                                      '--persona', f'{role}:milestone-strategist'],
+                                      '--persona', f'{role}:chief-of-staff'],
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                      for role in roles]
         for process in processes:
             output, error = process.communicate(timeout=15)
             self.assertEqual(process.returncode, 0, error)
             self.assertEqual(json.loads(output)['mode'], 'persona_settings')
-        self.assertEqual(json.loads(self.settings.read_text())['roles'], {role: 'milestone-strategist' for role in roles})
+        self.assertEqual(json.loads(self.settings.read_text())['roles'], {role: 'chief-of-staff' for role in roles})
 
-    def test_builtin_profiles_are_trait_based(self):
+    def test_builtin_profiles_are_role_prompts(self):
         builtins = SKILL / 'references/personas'
         paths = sorted(builtins.glob('*.md')) + sorted((builtins / 'alternatives').glob('*.md'))
-        self.assertEqual(len(paths), 10)
+        self.assertEqual(len(paths), 9)
         for path in paths:
             with self.subTest(profile=path.name):
                 text = path.read_text()
-                self.assertIn('## Working style', text)
-                self.assertIn('## Why this style', text)
+                self.assertIn(f'ID: {path.stem}\n', text, 'A built-in profile is named after its role')
+                self.assertIn('## Stage prompt', text)
                 self.assertNotIn('http', text, 'Built-in profiles cite no person or source link')
 
 

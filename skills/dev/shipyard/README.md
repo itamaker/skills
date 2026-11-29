@@ -38,12 +38,11 @@ Plain requests also work: "use deep for this task", "next worker: model=sonnet, 
 
 In ask mode, the Chief of Staff gives the user 60 seconds to respond to a proposed role replacement. Silence allows that specific handoff. Any reply interrupts the default. See the [replacement window](references/replacement-window.md) for timing and recovery.
 
-Each role has an editable [Markdown profile](references/personas/). Profiles carry no real person's name; each abstracts a working method into traits. The Chief of Staff starts as `milestone-strategist`, which picks milestones for what they unlock. Switch to `output-multiplier`, which focuses on team output, or create a profile with your own name and traits:
+Each role has an editable [Markdown profile](references/personas/): the stage prompt for that role, named after the role. Prompts carry no real person's name; their traits are abstracted from the working methods of people known for that kind of work. Replace one with a profile of your own:
 
 ```text
-/shipyard --persona chief-of-staff:output-multiplier
-/shipyard --persona-create unblock-first --name "Unblock first" --traits "Hear each owner, then name the decision blocking delivery."
-/shipyard --persona chief-of-staff:unblock-first
+/shipyard --persona-create morgan --name "Morgan" --traits "Hear each owner, then name the decision blocking delivery."
+/shipyard --persona chief-of-staff:morgan
 /shipyard --persona-show chief-of-staff
 /shipyard --persona-reset chief-of-staff
 ```
