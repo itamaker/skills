@@ -1,6 +1,6 @@
 # Muse host mapping
 
-Shipyard 2.2.0 assumes a Codex/Claude host. This file maps every Shipyard
+Shipyard 2.3.0 assumes a Codex/Claude host. This file maps every Shipyard
 concept to Muse, decoupled from the Codex/Claude documentation: nothing in
 the Codex/Claude sections changes meaning because of this file, and this
 file is the only place Muse behavior is described. The Muse install route
