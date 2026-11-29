@@ -36,6 +36,15 @@ lessons:
   - id: iw-012
     added: 2026-11-25
     status: active
+  - id: iw-013
+    added: 2026-11-29
+    status: active
+  - id: iw-014
+    added: 2026-11-29
+    status: active
+  - id: iw-015
+    added: 2026-11-29
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -126,3 +135,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Treating the scope failure as a lane overreach.
 - Do instead: Evaluate scope on the merge diff (merge-base to branch tip); record a base-comparison failure on the merged tree as a harness artifact, not a scope violation.
 - Why: The merged tree legitimately contains other lanes' files, so a tree-versus-base diff cannot distinguish this lane's scope.
+
+## [iw-013] Fix the defect class, not the instance
+
+- Trigger: A review blocks on a defect that is one instance of a wider class (the same flaw appearing in different shapes).
+- Pattern: Fixing only the reported instance and resubmitting, so the next review finds the same flaw in the next shape.
+- Do instead: Before resubmitting, enumerate every shape the flaw can take in the affected surface, fix the class, and add a test for each shape.
+- Why: A defect class has as many instances as its surface allows; fixing one leaves the rest to be found one review round at a time.
+
+## [iw-014] Verify a monitor by the monitored process's own output
+
+- Trigger: A supervisor or watchdog reports success for a process it restarts or watches.
+- Pattern: Trusting the supervisor's success report while the watched process has produced no output of its own for days.
+- Do instead: Check the watched process's own output record (its log, its last completed cycle) to confirm it is actually running; treat a supervisor success with a silent watched process as a failure.
+- Why: A supervisor can report success for restarts that never produce work; only the watched process's own output proves it is alive.
+
+## [iw-015] When a shared step fails, do local work and report the exact block
+
+- Trigger: A step that depends on a shared transport or service fails mid-round.
+- Pattern: Retrying the failed step in a loop, or stalling all work until the step succeeds.
+- Do instead: Continue with work that does not need the failed step, defer the step to the end, and report the exact failure (what failed, with what error) instead of retrying.
+- Why: Loop-retries burn the round and can mask a degraded service as a transient; local work keeps the round moving and the exact error tells the coordinator what is actually blocked.

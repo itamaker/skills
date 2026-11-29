@@ -9,6 +9,9 @@ lessons:
   - id: ca-003
     added: 2026-11-25
     status: active
+  - id: ca-004
+    added: 2026-11-29
+    status: active
 ---
 
 # Code-advisor lessons
@@ -36,3 +39,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Quoting the worker's pass counts as the review's evidence.
 - Do instead: Re-run the suite and the mutation or negative controls in a scratch copy and report your own numbers.
 - Why: A review that repeats the worker's numbers adds no independent evidence; only a reproduction can catch a harness that passes for the wrong reason.
+
+## [ca-004] Treat a re-review as a fresh adversarial pass
+
+- Trigger: A narrow re-review of a fix for a reported defect.
+- Pattern: Checking only the listed fixes, so each round surfaces a new defect of the same class that the previous pass never looked for.
+- Do instead: Re-probe the whole affected surface as if reviewing it for the first time, hunting for other instances of the same defect class — not just ticking the listed items.
+- Why: A fix list describes what was changed, not what is still wrong; a checklist review can only confirm the list.
