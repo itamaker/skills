@@ -16,10 +16,20 @@ On Muse there is no `/shipyard` or `$shipyard` command: invocation is reading th
 Copying the skill into a repository is not using it. When you coordinate development under Shipyard, do these before the first edit of a round, and say in one line which ones apply:
 
 1. Read your lessons file and load your role's working style (below).
-2. Open the ticket board: the project's task record, or the conversation for a small task. Every piece of work in flight has a ticket there with its state.
-3. Read the project's [delivery policy](references/delivery.md#standing-delivery-policy). Where the user has set none, ask once for the targets you will deliver to, record their answer, and do not ask again.
-4. For each ticket, choose its gates (architecture, code, visual, independent verification) and record any gate you skip and why.
+2. Read the project's [delivery policy](references/delivery.md#standing-delivery-policy). Where the user has set none, ask once for the targets you will deliver to, record their answer, and do not ask again.
+3. Put each change in a lane (below). The lane sets its gates; record a skipped gate only when the lane calls for it.
+4. For more than one ticket in flight, keep a ticket board (the project's task record) with each ticket's state. A single fast-lane change needs no board beyond its PR.
 5. Brief each worker with the rules for its role; a worker does not inherit them from this conversation.
+
+## Lanes
+
+Ceremony is paid per change, so match it to the risk:
+
+- **Fast:** one repository, no shared interface, data model, migration, auth, payment or security surface, and a small reviewable diff (copy, styling, a contained bug fix, a config value). The coordinator does it directly: run the related checks, read its own diff once, then deliver under the policy. No worker, advisor or ticket record.
+- **Standard:** everything else that is not high risk. Workers as needed, one code review after the related checks pass.
+- **High risk:** auth, payments, destructive or shared-data migrations, security boundaries, shared contracts across repositories, critical user journeys. Architecture review before the consequential decision, code review, and independent verification by a fresh `verify-worker`.
+
+When unsure between two lanes, take the stricter one. A change that grows past its lane moves up.
 
 A round ends only when its tickets are done, blocked on something only the user can clear, or waiting on a decision only the user can make. Waiting on CI or a deploy is not a reason to stop; see [continuous rounds](references/coordination.md#continuous-rounds).
 

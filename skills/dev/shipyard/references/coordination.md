@@ -8,7 +8,7 @@ Turn requirements into verifiable tickets. Each needs an owner/coordinator, sour
 
 Use one PM only for a workstream needing sustained decomposition or acceptance tracking. CoS owns portfolio priorities and integration; each PM is the sole writer of its assigned project record. Workers report through their coordinator and preserve everyone else's changes.
 
-Before dispatch, resolve model and effort using [models.md](models.md), passing the actual stage and canonical agent name from `stage_registry.py`. Record stage, agent, requested choice, reason, host constraints, and observed effective choice (unknown when unavailable) in the ticket. Respect user pins and budget limits; choosing a cheaper model never waives required acceptance or independent verification.
+Before dispatch, resolve model and effort using [models.md](models.md), passing the actual stage and canonical agent name from `stage_registry.py`. When the host applies the choice, record stage, agent, requested choice, reason, host constraints, and observed effective choice in the ticket. When it cannot (the subagent tool takes no model or effort), skip the record rather than log a choice that changes nothing. Respect user pins and budget limits; choosing a cheaper model never waives required acceptance or independent verification.
 
 ## Dispatch and milestones
 
@@ -22,7 +22,7 @@ Track `draft -> ready -> running -> review -> done`, with `blocked` and its reas
 
 ## Reviews and acceptance
 
-CoS schedules only applicable gates:
+The change's lane (see the skill's Lanes section) decides which gates apply. Within it, CoS schedules only applicable gates:
 
 - Architecture before consequential shared-interface, data-model, or migration decisions.
 - Impeccable before each agent's UI implementation; independent visual advice after design direction and rendered implementation when visual judgment is material.
