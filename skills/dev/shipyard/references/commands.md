@@ -57,14 +57,32 @@ Optional controls are separate from everyday assignments:
 
 ## Safe host bridge
 
-For personality commands, use the same JSON bridge with one of `--personas`, `--persona-show ROLE`, `--persona ROLE:ID`, `--persona-create ID --name NAME --traits TEXT`, or `--persona-reset ROLE`. They operate on personal profiles shared by both clients. See [role personalities](personas.md) for examples and application of the result.
+For role prompt commands, use the same JSON bridge; see [role prompt commands](#role-prompt-commands).
 
 The skill host supplies the active client and established authorized project. It must not interpolate raw skill arguments into a shell command or a dynamic skill `!` expression.
 
 1. Put a JSON object into a temporary file using a structured Write/apply-patch tool: `arguments` is the literal tail after the skill name, `client` is `codex` or `claude`, and `project` is the established authorized root. Optional controlled fields are `user_config`, `trust_project`, and `no_project_settings`.
 2. Run the fixed helper path with `--input-json`, redirecting stdin from that generated temporary path. No user argument text belongs in the shell command itself.
-3. Interpret the result's mode. `delivery` continues the original workflow; `natural` follows the natural-language configuration/delivery path. `settings`/`config` report the helper result. `task_override_intent`/`next_override_intent` update only the coordinator task record when `record=true`; status intents query that record without consumption.
+3. Interpret the result's mode. `ship` is the read-only report for a bare invocation; follow [ship the current changes](delivery.md#ship-the-current-changes); `natural` follows the natural-language configuration/delivery path. `settings`/`config` report the helper result. `task_override_intent`/`next_override_intent` update only the coordinator task record when `record=true`; status intents query that record without consumption.
 
 The JSON bridge rejects duplicate/unknown keys and embedded host-context flags. Tokenization uses `shlex` without shell evaluation. A direct backend call can use literal argv and private `--client`, `--project`, and `--user-config` options; these context options are not the daily skill interface. Outside Git, a project write needs an explicit authorized project path; it never falls back to a personal save.
 
 These flags control future new agents' requested settings. A host's immutable role configuration, environment, model restrictions, or unavailable override fields can still prevent application. Preserve requested/effective separation and verify actual settings through host metadata as described in [models.md](models.md).
+
+## Role prompt commands
+
+One of `--personas`, `--persona-show ROLE`, `--persona ROLE:ID`, `--persona-create ID --name NAME --traits TEXT`, or `--persona-reset ROLE`, through the same JSON bridge. They operate on personal profiles shared by both clients. [personas.md](personas.md) covers how a role applies the result.
+
+Use the usual skill prefix for the client. For example, in Codex:
+
+```text
+$shipyard --personas
+$shipyard --persona-create morgan --name "Morgan" --traits "Name the dependency and one step we can verify today."
+$shipyard --persona chief-of-staff:morgan
+$shipyard --persona-show chief-of-staff
+$shipyard --persona-reset chief-of-staff
+```
+
+The list shows available IDs and assignments. Creation adds a reusable personal profile. Selection assigns one profile to one role. Multiple roles may use the same profile. Show returns the selected file path. Edit that Markdown to refine the display name or traits while keeping its ID stable. Reset restores the role's bundled default and keeps the personal profile available.
+
+Each bundled default lives in `references/personas/<role>.md`, with the role's own name as its heading and the role name as its `ID: ...` line, so `--persona project-manager:chief-of-staff` gives one role another role's prompt. A profile starts with a Markdown heading containing its display name, then an `ID: ...` line; the rest is its prompt. For changes you want to keep across package upgrades, create and edit a personal profile.

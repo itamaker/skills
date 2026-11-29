@@ -160,7 +160,8 @@ class ShipyardCommandTests(unittest.TestCase):
 
     def test_empty_natural_and_help_do_not_touch_backend(self):
         backend = Mock()
-        self.assertEqual(command.handle([], backend=backend)['mode'], 'delivery')
+        subprocess.run(['git', 'init', '-q', str(self.project)], check=True)
+        self.assertEqual(command.handle([], backend=backend, cwd=self.project)['mode'], 'ship')
         self.assertEqual(command.handle(['build', 'this'], backend=backend)['mode'], 'natural')
         result = command.handle(['--help'], backend=backend)
         for target in command.TARGETS:
