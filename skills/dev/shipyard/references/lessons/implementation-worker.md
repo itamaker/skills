@@ -72,6 +72,21 @@ lessons:
   - id: iw-024
     added: 2026-11-30
     status: active
+  - id: iw-025
+    added: 2026-11-30
+    status: active
+  - id: iw-026
+    added: 2026-11-30
+    status: active
+  - id: iw-027
+    added: 2026-11-30
+    status: active
+  - id: iw-028
+    added: 2026-11-30
+    status: active
+  - id: iw-029
+    added: 2026-11-30
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -260,3 +275,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Emptying the pending buffer (`pending = pending[:0]`) to exit the loop, or a bare `break` inside a `switch` (which breaks only the switch, not the loop).
 - Do instead: Use a labeled break (`break drain`) and leave the partial bytes in pending for the next read to complete.
 - Why: Emptying the buffer silently drops the first half of the unit — data loss that only shows up under the specific read chunking that splits it, so tests with small fixtures pass and production-size streams corrupt.
+
+## [iw-027] In a shell harness, quoting, trap, and worktree placement each silently void a leg — audit all three
+
+- Trigger: Writing a differential harness as `sh run.sh` with `sh -c` legs, trap-based restore, and separate base/break worktrees.
+- Pattern: Single quotes inside a `sh -c '...'` block terminate the outer quoting (`awk '$2 == ...'` expands `$2` under `set -u`); an EXIT-trap restore whose last command fails rewrites the script's exit code; a break worktree pinned at base has no lane code to mutate.
+- Do instead: Never put a single quote inside a `sh -c` block (use escaped double quotes); end every trap restore with an explicit success path (an `if` statement, or a trailing `true`); pin the break worktree at the lane tip, detached.
+- Why: Each of the three silently voids a leg — a quoting slip fails the wrong leg, a trap failure flips a pass to a fail (or hides one), and a base-pinned break worktree makes mutations no-ops — and the harness then certifies code it never stressed.
+
+## [iw-028] A source-scanning lint must match the call, not the substring
+
+- Trigger: A lint test that scans test sources for a forbidden direct call (for example `NewHandler(`) to enforce a helper.
+- Pattern: Matching the bare substring, which also matches identifiers containing it (`TestNewHandlerFoo(` trips on its own signature line).
+- Do instead: Require the match to be a real call — check the character before each occurrence is not an identifier character (`[A-Za-z0-9_]`), and probe the lint with a bypass file before merging.
+- Why: A lint that false-positives on legal names gets disabled or ignored, and then the rule it was meant to pin is unguarded.
+
+## [iw-029] A test that passes on base is a regression guard, not differential evidence — label it
+
+- Trigger: A harness leg whose new test passes on base (for example a test of a pre-existing unwrap peel that a lane merely wires a new leg into).
+- Pattern: Claiming it as base-fail evidence, or silently letting it stand in for a differential leg.
+- Do instead: Label it a regression guard in the harness header, keep the differential proof on the test that actually fails on base, and give the guard its own fail-proof (a break mutation or a broken-chain mode).
+- Why: A test that cannot fail on base proves nothing about the lane's delta; mislabeling it inflates confidence in exactly the seam the lane changed.

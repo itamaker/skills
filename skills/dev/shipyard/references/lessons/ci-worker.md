@@ -15,6 +15,9 @@ lessons:
   - id: cw-005
     added: 2026-11-30
     status: active
+  - id: cw-006
+    added: 2026-11-30
+    status: active
 ---
 
 # CI-worker lessons
@@ -56,3 +59,10 @@ work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Re-running over the killed run's leftovers, so a stale artifact makes the next run's tree dirty or its result untrustworthy.
 - Do instead: Remove the leftovers the killed run never cleaned up before re-running, and confirm the tree is clean.
 - Why: A script's own cleanup only runs on the paths it reaches; a killed run never reaches it, so its leftovers outlive it.
+
+## [cw-006] A break mutation must produce the intended failure mode, and the break worktree must self-restore
+
+- Trigger: A harness break leg that reverts a migrated call site to the old direct call.
+- Pattern: Reverting only the function name while keeping the helper's argument list (the helper takes `(t, st, opts)`, the direct call takes `(st, opts)`), so the leg fails with a compile error instead of the intended lint failure; and a break leg with no restore, so a mid-leg failure leaves the break worktree dirty for the next run.
+- Do instead: Rewrite the whole call expression (name and arguments) in the mutation, assert the failure output contains the expected signal (not just a non-zero exit), and install an EXIT-trap restore in every break leg.
+- Why: A compile error "fails" the leg for the wrong reason and hides whether the test actually discriminates; a dirty break worktree poisons the next harness run.
