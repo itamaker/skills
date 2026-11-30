@@ -127,7 +127,7 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 
 - Trigger: After an environment replacement, checking whether a build dependency survived by looking for a header file at a guessed path.
 - Pattern: Concluding the dependency is gone because the guessed file is missing — the library may simply have no such header; its real umbrella header lives elsewhere.
-- Do instead: Verify with the package's own query (for example the pkg-config module version) and the real header paths before restoring anything from the cache.
+- Do instead: Verify with the package's own query that resolves the full dependency closure (for example the pkg-config existence check) and the real header paths before restoring anything from the cache.
 - Why: A wrong probe triggers a needless restore (downloads, extraction, risk of touching unrelated packages) for files that were never missing.
 
 ## [dw-013] Gate a restored dependency on the check that resolves its whole closure, not on a version print
