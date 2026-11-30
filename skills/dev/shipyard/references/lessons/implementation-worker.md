@@ -63,6 +63,15 @@ lessons:
   - id: iw-021
     added: 2026-11-30
     status: active
+  - id: iw-022
+    added: 2026-11-30
+    status: active
+  - id: iw-023
+    added: 2026-11-30
+    status: active
+  - id: iw-024
+    added: 2026-11-30
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -216,3 +225,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Silently skipping rows that fail to parse, so a bad line vanishes without a trace.
 - Do instead: Log or count every malformed row, so a bad input line is visible in the output or metrics instead of disappearing.
 - Why: A silently dropped row is indistinguishable from a row that never existed, and the data loss is discovered only when someone notices the count is short.
+
+## [iw-022] Edit a table row by a unique anchor, not by replacing the whole row
+
+- Trigger: Editing one row of a shared table in a document.
+- Pattern: Replacing the whole row as the edit text, so a near-identical neighbouring row matches instead and gets overwritten.
+- Do instead: Anchor the edit on a short unique string (such as the next section header) and verify the row order after every table edit.
+- Why: Whole-row replacements match neighbouring rows that differ by a word, and the overwrite is silent until someone re-reads the table.
+
+## [iw-023] A pre-existing failure in a file your change touches is in scope when it blocks your own verification
+
+- Trigger: A change touches a file whose tests already fail on the unmodified tree.
+- Pattern: Treating the pre-existing failure as out of scope and leaving your own verification leg failing.
+- Do instead: Fix the pre-existing failure when your own verification would otherwise fail, and verify the fix against the pre-change failure.
+- Why: A verification leg that cannot pass on your change cannot certify it; the failure blocks the lane whether or not the lane caused it.
+
+## [iw-024] Do not strengthen a check that a prior step already makes redundant
+
+- Trigger: A check looks too weak — it tests only existence where liveness seems required.
+- Pattern: Strengthening the check without tracing the call chain.
+- Do instead: Trace the call chain first; if an earlier step already probes liveness, document the ordering and leave the check as it is, and respect any test that pins the behaviour.
+- Why: The "fix" adds no protection, and it risks breaking behaviour that existing tests deliberately pin.

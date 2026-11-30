@@ -12,6 +12,9 @@ lessons:
   - id: cw-004
     added: 2026-11-30
     status: active
+  - id: cw-005
+    added: 2026-11-30
+    status: active
 ---
 
 # CI-worker lessons
@@ -46,3 +49,10 @@ work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Embedding the data in the deliverable, or assuming it is present from the first run.
 - Do instead: Fetch the data at runtime and design the feature to behave correctly — empty, not broken — until the first fetch completes.
 - Why: An embedded copy violates the licence, and a feature that assumes present data fails on every fresh install before the first fetch.
+
+## [cw-005] Clear an interrupted run's leftover artifacts before re-running
+
+- Trigger: Re-running a script that was killed mid-run.
+- Pattern: Re-running over the killed run's leftovers, so a stale artifact makes the next run's tree dirty or its result untrustworthy.
+- Do instead: Remove the leftovers the killed run never cleaned up before re-running, and confirm the tree is clean.
+- Why: A script's own cleanup only runs on the paths it reaches; a killed run never reaches it, so its leftovers outlive it.

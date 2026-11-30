@@ -21,6 +21,12 @@ lessons:
   - id: dw-007
     added: 2026-11-24
     status: active
+  - id: dw-008
+    added: 2026-11-30
+    status: active
+  - id: dw-009
+    added: 2026-11-30
+    status: active
 ---
 
 # Deliver-worker lessons
@@ -76,3 +82,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The rewrite also touches historical mentions of past versions, corrupting the record.
 - Do instead: Restrict the rewrite to live version declarations; revert any historical mention it touched.
 - Why: History must keep referring to the release it happened in.
+
+## [dw-008] Do not downgrade a security-patched library to satisfy a dependency install
+
+- Trigger: A package manager refuses to install a build dependency because the installed library carries a local security patch newer than the packaged version.
+- Pattern: Downgrading the installed library to the packaged version so the install proceeds, stripping the security patch.
+- Do instead: Extract the dependency's files without touching the installed library or the package database, and when a later check fails, read its diagnostic output to find the transitive piece still missing.
+- Why: The downgrade silently removes a security fix for the sake of a build dependency that can be satisfied without touching the library.
+
+## [dw-009] A release record names the release commit, not the newest commit at write time
+
+- Trigger: Recording which commit a release or tag points at, after further commits have landed.
+- Pattern: Writing down the commit that happens to be current when the record is written.
+- Do instead: Name the commit the release was cut from — the version-bump commit the tag points at — not any later documentation commit.
+- Why: A record that names a later commit misstates what was shipped, and every later audit reads the wrong commit.
