@@ -246,3 +246,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Strengthening the check without tracing the call chain.
 - Do instead: Trace the call chain first; if an earlier step already probes liveness, document the ordering and leave the check as it is, and respect any test that pins the behaviour.
 - Why: The "fix" adds no protection, and it risks breaking behaviour that existing tests deliberately pin.
+
+## [iw-025] A stalled measurement script is a harness defect until proven otherwise — run the blocked step manually
+
+- Trigger: A shell measurement script stalls after the load section, in a post-load wait or report block.
+- Pattern: Assuming the product hung, and burning the round debugging the product.
+- Do instead: Check for a visible child process first; then run the blocked step (profile top, wait target) manually, with stdin closed and a timeout. If it completes in seconds, record the stall as a harness-script defect with the cause marked undetermined and move on.
+- Why: A stall with no child process visible cannot be the product holding the script; the script is waiting on something that already finished. The manual run is the discriminating evidence, and it costs seconds.
+
+## [iw-026] In a streaming parser, an incomplete framing unit stays buffered — never empty the pending buffer to break out of a drain loop
+
+- Trigger: A drain loop that must wait for more bytes in the middle of a framing unit (a size line, a CRLF, a trailer line split across reads).
+- Pattern: Emptying the pending buffer (`pending = pending[:0]`) to exit the loop, or a bare `break` inside a `switch` (which breaks only the switch, not the loop).
+- Do instead: Use a labeled break (`break drain`) and leave the partial bytes in pending for the next read to complete.
+- Why: Emptying the buffer silently drops the first half of the unit — data loss that only shows up under the specific read chunking that splits it, so tests with small fixtures pass and production-size streams corrupt.

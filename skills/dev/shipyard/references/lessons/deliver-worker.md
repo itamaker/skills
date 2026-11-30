@@ -96,3 +96,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Writing down the commit that happens to be current when the record is written.
 - Do instead: Name the commit the release was cut from — the version-bump commit the tag points at — not any later documentation commit.
 - Why: A record that names a later commit misstates what was shipped, and every later audit reads the wrong commit.
+
+## [dw-010] After an environment replacement, restore the full build-dependency closure, not just the top-level packages
+
+- Trigger: A desktop/native build fails on missing pkg-config modules after an environment replacement wiped the extracted -dev files.
+- Pattern: Re-extracting only the previously cached top-level -dev packages and re-running the build.
+- Do instead: Iterate `pkg-config --cflags --libs` on the top-level modules to closure, downloading and extracting each missing leaf (including stub packages whose real files live in a differently-named package), and cache every downloaded .deb in the workspace for the next replacement. Also reinstall the runtime libraries the build links against — they are not part of the base image either.
+- Why: The closure is much larger than the top-level list (this round: 10 cached debs, ~20 more leaves), and each re-run of the build discovers only the next missing leaf. Caching the whole closure turns the next replacement into one extraction pass.
