@@ -87,6 +87,9 @@ lessons:
   - id: iw-029
     added: 2026-11-30
     status: active
+  - id: iw-030
+    added: 2026-11-30
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -296,3 +299,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Claiming it as base-fail evidence, or silently letting it stand in for a differential leg.
 - Do instead: Label it a regression guard in the harness header, keep the differential proof on the test that actually fails on base, and give the guard its own fail-proof (a break mutation or a broken-chain mode).
 - Why: A test that cannot fail on base proves nothing about the lane's delta; mislabeling it inflates confidence in exactly the seam the lane changed.
+
+## [iw-030] Restore a fail-proof mutation with a targeted inverse, never a whole-file checkout
+
+- Trigger: Proving a new test can fail by temporarily breaking the code under test, then restoring it.
+- Pattern: Undoing the break with `git checkout -- <file>`, which reverts the whole file and silently wipes the lane's own changes in it.
+- Do instead: Save a copy of the good file first, apply the break, then restore from the saved copy and diff to confirm the restoration is byte-identical.
+- Why: A whole-file revert destroys the work the test was written to cover, and the rewrite that follows is unverified duplication.

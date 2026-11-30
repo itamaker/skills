@@ -36,6 +36,9 @@ lessons:
   - id: dw-012
     added: 2026-11-30
     status: active
+  - id: dw-013
+    added: 2026-11-30
+    status: active
 ---
 
 # Deliver-worker lessons
@@ -126,3 +129,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Concluding the dependency is gone because the guessed file is missing — the library may simply have no such header; its real umbrella header lives elsewhere.
 - Do instead: Verify with the package's own query (for example the pkg-config module version) and the real header paths before restoring anything from the cache.
 - Why: A wrong probe triggers a needless restore (downloads, extraction, risk of touching unrelated packages) for files that were never missing.
+
+## [dw-013] Gate a restored dependency on the check that resolves its whole closure, not on a version print
+
+- Trigger: After an environment replacement, checking whether a build dependency is back by asking for its version.
+- Pattern: Trusting `pkg-config --modversion` (or any version print) — it answers for the named package alone and succeeds while a transitive requirement is still missing.
+- Do instead: Gate on the check that resolves the whole closure (`pkg-config --exists` for pkg-config modules) and iterate on its missing-package errors until it passes.
+- Why: The version print proves the top package exists; only the closure check proves the compiler can use it, and the gap costs one failed build per missing leaf.
