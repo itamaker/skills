@@ -32,7 +32,7 @@ starting work. Protocol: [lessons.md](../lessons.md).
 
 ## [cos-003] A null field on a fresh install is the baseline until the fetch that populates it has run
 
-- Trigger: A ship verification that checks a field populated by a fetch (for example a GeoIP org name) on a freshly started runner.
-- Pattern: Treating the null field as a regression — the bundled snapshot carries the base data, but the org names only arrive with the refresh.
-- Do instead: Run the fetch first (the manual refresh, as in the prior round), then assert the field; record the pre-fetch null as the known baseline.
+- Trigger: A ship verification that checks a field populated by a fetch (for example a name field filled by a data refresh) on a freshly started runner.
+- Pattern: Treating the null field as a regression — the bundled snapshot carries the base data, but the fetched fields only arrive with the refresh.
+- Do instead: Run the fetch first (the manual refresh), then assert the field; record the pre-fetch null as the known baseline.
 - Why: Failing the ship on a baseline null blocks a good release; asserting after the fetch checks the real behaviour.

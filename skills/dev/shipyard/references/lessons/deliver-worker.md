@@ -113,16 +113,16 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Do instead: Iterate `pkg-config --cflags --libs` on the top-level modules to closure, downloading and extracting each missing leaf (including stub packages whose real files live in a differently-named package), and cache every downloaded .deb in the workspace for the next replacement. Also reinstall the runtime libraries the build links against — they are not part of the base image either.
 - Why: The closure is much larger than the top-level list (this round: 10 cached debs, ~20 more leaves), and each re-run of the build discovers only the next missing leaf. Caching the whole closure turns the next replacement into one extraction pass.
 
-## [dw-011] The Linux packaging script needs bash, not sh
+## [dw-011] A script that uses bash-only features must be run with bash, not sh
 
-- Trigger: Running `scripts/package-linux.sh` with `sh`.
-- Pattern: `sh scripts/package-linux.sh` dies immediately with `set: Illegal option -o pipefail` — the script is bash (`set -euo pipefail`) behind a `.sh` extension.
-- Do instead: Always run it with `bash scripts/package-linux.sh`.
+- Trigger: Running a `.sh` script with `sh`.
+- Pattern: The script dies immediately with `set: Illegal option -o pipefail` — it uses bash-only options (`set -euo pipefail`) behind a `.sh` extension.
+- Do instead: Check the script's options and shebang first, and run it with `bash` when it needs bash-only features.
 - Why: The failure looks like a broken script, not a wrong interpreter, and costs a debug cycle on every fresh checkout.
 
-## [dw-012] A missing WebKit.h proves nothing — check the real umbrella header before restoring -dev files
+## [dw-012] Probe a dependency with its authoritative check, not a guessed file path, before restoring it
 
-- Trigger: After an environment replacement, checking whether the WebKitGTK -dev files survived by looking for `/usr/include/webkitgtk-4.1/webkit/WebKit.h`.
-- Pattern: Concluding the -dev files are gone because `WebKit.h` is missing — webkit2gtk-4.1 has no such header; its umbrella header is `webkit2/webkit2.h`.
-- Do instead: Verify with `pkg-config --modversion webkit2gtk-4.1` and the real header paths (`webkit2/webkit2.h`, `webkit/WebKitApplicationInfo.h`) before restoring anything from the deb cache.
-- Why: A wrong probe triggers a needless -dev restore (apt downloads, extraction, risk of touching the libzstd1 conflict) for files that were never missing.
+- Trigger: After an environment replacement, checking whether a build dependency survived by looking for a header file at a guessed path.
+- Pattern: Concluding the dependency is gone because the guessed file is missing — the library may simply have no such header; its real umbrella header lives elsewhere.
+- Do instead: Verify with the package's own query (for example the pkg-config module version) and the real header paths before restoring anything from the cache.
+- Why: A wrong probe triggers a needless restore (downloads, extraction, risk of touching unrelated packages) for files that were never missing.
