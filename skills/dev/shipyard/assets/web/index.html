@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipyard run</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #1d2330; --muted: #667085; --line: #d6dae1;
+  --run: #2563eb; --pass: #15803d; --fail: #c62828; --block: #b45309; --skip: #8a94a6; --queue: #64748b;
+  --accent: #2563eb; --faint: #eef0f4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11151c; --panel: #1a202a; --ink: #e6e9ef; --muted: #98a2b3; --line: #2e3643;
+    --run: #60a5fa; --pass: #4ade80; --fail: #f87171; --block: #fbbf24; --skip: #6b7385; --queue: #94a3b8;
+    --accent: #60a5fa; --faint: #222a36;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+h1 { font-size: 16px; margin: 0; }
+.muted { color: var(--muted); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--skip); margin-right: 6px; vertical-align: middle; }
+.dot.live { background: var(--pass); }
+.spacer { flex: 1; }
+button { font: inherit; color: inherit; background: var(--faint); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 16px; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+section, aside > div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+.tickets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; background: var(--faint); cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.lane { font-size: 11px; padding: 1px 6px; border-radius: 6px; margin-left: 4px; background: var(--line); }
+.lane.high-risk { background: var(--fail); color: #fff; }
+.lane.fast { background: var(--pass); color: #fff; }
+.chart { overflow-x: auto; }
+svg { display: block; min-width: 760px; width: 100%; height: auto; }
+svg text { fill: var(--ink); font-size: 12px; }
+svg .col { fill: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.node rect { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.node { cursor: pointer; }
+.node.optional rect { stroke-dasharray: 4 3; opacity: .7; }
+.node.optional text { fill: var(--muted); }
+.node.required rect { stroke-width: 2.5; }
+.node.queued rect { stroke: var(--queue); }
+.node.running rect { stroke: var(--run); fill: color-mix(in srgb, var(--run) 14%, var(--panel)); animation: pulse 1.4s ease-in-out infinite; }
+.node.passed rect { stroke: var(--pass); fill: color-mix(in srgb, var(--pass) 12%, var(--panel)); }
+.node.failed rect { stroke: var(--fail); fill: color-mix(in srgb, var(--fail) 12%, var(--panel)); }
+.node.blocked rect { stroke: var(--block); fill: color-mix(in srgb, var(--block) 14%, var(--panel)); }
+.node.skipped rect { stroke: var(--skip); }
+.node.skipped text.name { text-decoration: line-through; fill: var(--muted); }
+.node.selected rect { stroke: var(--accent); stroke-width: 3; }
+.edge { stroke: var(--line); stroke-width: 2; fill: none; }
+.edge.done { stroke: var(--pass); }
+@keyframes pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .node.running rect { animation: none; } }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; border: 2px solid; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0 0 10px; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.why { font-size: 12px; color: var(--muted); margin-top: 6px; }
+ol.feed { list-style: none; padding: 0; margin: 0; max-height: 340px; overflow: auto; }
+ol.feed li { padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+ol.feed time { color: var(--muted); font-size: 11px; margin-right: 6px; }
+.banner { padding: 8px 16px; background: var(--block); color: #fff; display: none; }
+.banner.show { display: block; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100% - 32px); }
+.toast.show { opacity: 1; }
+.empty { color: var(--muted); padding: 24px 0; text-align: center; }
+textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px; resize: vertical; min-height: 56px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Shipyard <span class="muted" id="project"></span></h1>
+  <span id="conn"><span class="dot"></span><span id="conn-text"></span></span>
+  <span class="muted" id="round"></span>
+  <span class="spacer"></span>
+  <button id="pause" type="button"></button>
+</header>
+<div class="banner" id="banner"></div>
+<main>
+  <section>
+    <h2 id="t-tickets"></h2>
+    <div class="tickets" id="tickets"></div>
+    <div class="chart"><svg id="chart" role="img" aria-labelledby="t-chart"><title id="t-chart">Flow</title></svg></div>
+    <div class="legend" id="legend"></div>
+  </section>
+  <aside>
+    <div id="detail"></div>
+    <div>
+      <h2 id="t-note"></h2>
+      <textarea id="note" maxlength="500"></textarea>
+      <div class="actions" style="margin-top:8px"><button id="send-note" type="button"></button></div>
+    </div>
+    <div><h2 id="t-commands"></h2><ol class="feed" id="commands"></ol></div>
+    <div><h2 id="t-feed"></h2><ol class="feed" id="feed"></ol></div>
+  </aside>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  'use strict';
+  var BOOT = /*SHIPYARD_BOOT*/null;
+  var zh = /^zh/i.test(navigator.language || '');
+  var T = zh ? {
+    live: '实时', offline: '已断开，重连中…', snapshot: '快照', taken: '快照时间',
+    tickets: '工单', detail: '角色', note: '发给协调者', commands: '你的操作', feed: '最近事件',
+    pause: '暂停', resume: '继续', send: '发送', skip: '跳过此阶段', rerun: '重新运行',
+    deliver: '直接交付', required: '必需关卡', optional: '可选', stage: '阶段', status: '状态',
+    runs: '运行次数', lane: '风险档', score: '评分', pr: 'PR', noteLabel: '说明',
+    none: '还没有 shipyard 运行记录。协调者开始一轮后这里会实时更新。',
+    pick: '点一个角色看详情和操作。', paused: '已暂停：协调者在当前角色返回后不再派发。',
+    pending: '等待协调者处理', applied: '已执行', refused: '被拒绝',
+    readOnly: '快照是只读的，操作请在 Claude 对话里说。',
+    requiredWhy: '这是当前风险档的必需关卡，不能跳过。', coordWhy: '协调者和交付不能跳过。',
+    deliverWhy: '跳过其余可选阶段，必需关卡仍会先完成；合并和部署仍按交付策略，生产、密钥和花钱仍要你在对话里确认。',
+    queued: '已排队', sent: '已发给协调者', round: '轮次',
+    st: { queued: '排队', running: '进行中', passed: '通过', failed: '失败', blocked: '受阻', skipped: '已跳过',
+          done: '完成', dropped: '已放弃', 'waiting-user': '等你', paused: '已暂停' },
+    lanes: { fast: '快速', standard: '标准', 'high-risk': '高风险' },
+    stages: { coordinate: '协调', plan: '计划', design: '设计', implement: '实现', review: '评审', verify: '验证', ci: 'CI', deliver: '交付' },
+    cmd: { pause: '暂停', resume: '继续', skip: '跳过', rerun: '重跑', 'deliver-now': '直接交付', note: '留言' }
+  } : {
+    live: 'Live', offline: 'Disconnected, reconnecting…', snapshot: 'Snapshot', taken: 'Taken',
+    tickets: 'Tickets', detail: 'Role', note: 'Message the coordinator', commands: 'Your actions', feed: 'Recent events',
+    pause: 'Pause', resume: 'Resume', send: 'Send', skip: 'Skip this stage', rerun: 'Re-run',
+    deliver: 'Deliver now', required: 'Required gate', optional: 'Optional', stage: 'Stage', status: 'Status',
+    runs: 'Runs', lane: 'Lane', score: 'Score', pr: 'PR', noteLabel: 'Note',
+    none: 'No Shipyard run recorded yet. This page updates as soon as the coordinator starts a round.',
+    pick: 'Click a role to see its details and actions.', paused: 'Paused: the coordinator dispatches nothing new after the current role returns.',
+    pending: 'waiting for the coordinator', applied: 'applied', refused: 'refused',
+    readOnly: 'A snapshot is read-only; ask in the Claude conversation instead.',
+    requiredWhy: 'A required gate in this lane cannot be skipped.', coordWhy: 'The coordinator and delivery cannot be skipped.',
+    deliverWhy: 'Skips the remaining optional stages; required gates still run first. Merge and deploy follow the delivery policy; production, secrets and spending still need your yes in the conversation.',
+    queued: 'Queued', sent: 'Sent to the coordinator', round: 'Round',
+    st: { queued: 'queued', running: 'running', passed: 'passed', failed: 'failed', blocked: 'blocked', skipped: 'skipped',
+          done: 'done', dropped: 'dropped', 'waiting-user': 'waiting on you', paused: 'paused' },
+    lanes: { fast: 'fast', standard: 'standard', 'high-risk': 'high risk' },
+    stages: { coordinate: 'Coordinate', plan: 'Plan', design: 'Design', implement: 'Implement', review: 'Review', verify: 'Verify', ci: 'CI', deliver: 'Deliver' },
+    cmd: { pause: 'Pause', resume: 'Resume', skip: 'Skip', rerun: 'Re-run', 'deliver-now': 'Deliver now', note: 'Message' }
+  };
+  var live = BOOT && BOOT.mode === 'live';
+  var token = new URLSearchParams(location.search).get('token') || '';
+  var state = BOOT ? BOOT.state : null;
+  var chosenTicket = null, chosenRole = null;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function sv(tag, attrs, text) {
+    var node = document.createElementNS(SVGNS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+  function st(s) { return T.st[s] || s || ''; }
+  function clock(ts) { if (!ts) return ''; var d = new Date(ts); return isNaN(d) ? ts : d.toLocaleTimeString(); }
+  function toast(text) { var t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 3200); }
+  function safeLink(pr) { return /^https:\/\//.test(pr) ? pr : null; }
+
+  ['tickets', 'note', 'commands', 'feed'].forEach(function (k) { $('t-' + k).textContent = T[k]; });
+  $('send-note').textContent = T.send;
+  $('note').placeholder = live ? '' : T.readOnly;
+
+  function send(command) {
+    if (!live) { toast(T.readOnly); return; }
+    fetch('/command', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Shipyard-Token': token }, body: JSON.stringify(command) })
+      .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+      .then(function (res) { toast(res.ok ? T.sent : (res.body.error || 'error')); if (res.ok) refresh(); })
+      .catch(function () { toast(T.offline); });
+  }
+
+  function ticketOf() { return state && chosenTicket ? state.tickets[chosenTicket] : null; }
+
+  function drawHeader() {
+    $('project').textContent = state.project ? '· ' + state.project : '';
+    var round = state.rounds.length ? state.rounds[state.rounds.length - 1] : null;
+    $('round').textContent = round ? T.round + ' ' + round.round + ' · ' + st(round.status) + (round.title ? ' · ' + round.title : '') : '';
+    var pause = $('pause');
+    pause.textContent = state.paused ? T.resume : T.pause;
+    pause.disabled = !live || !round;
+    pause.onclick = function () { send({ command: state.paused ? 'resume' : 'pause' }); };
+    $('banner').textContent = T.paused;
+    $('banner').classList.toggle('show', !!state.paused);
+  }
+
+  function drawTickets() {
+    var box = $('tickets'); clear(box);
+    var keys = Object.keys(state.tickets);
+    if (!chosenTicket || !state.tickets[chosenTicket]) chosenTicket = state.current;
+    keys.forEach(function (key) {
+      var t = state.tickets[key];
+      var chip = el('button', { type: 'button', 'class': 'chip' + (key === chosenTicket ? ' on' : ''), title: t.title || '' });
+      chip.appendChild(document.createTextNode(t.ticket + (t.title ? ' · ' + t.title : '') + ' · ' + st(t.status)));
+      chip.appendChild(el('span', { 'class': 'lane ' + t.lane }, T.lanes[t.lane] || t.lane));
+      chip.onclick = function () { chosenTicket = key; chosenRole = null; draw(); };
+      box.appendChild(chip);
+    });
+  }
+
+  function drawChart() {
+    var svg = $('chart');
+    while (svg.childNodes.length > 1) svg.removeChild(svg.lastChild);
+    var ticket = ticketOf();
+    var stages = state.stages, colW = 150, nodeW = 126, nodeH = 46, top = 34, gap = 14;
+    var byStage = {};
+    stages.forEach(function (s) { byStage[s] = []; });
+    Object.keys(state.roles).forEach(function (role) { byStage[state.roles[role]].push(role); });
+    // visual-advisor reviews too: show it where its latest step happened.
+    if (ticket && ticket.steps['visual-advisor'] && ticket.steps['visual-advisor'].stage === 'review') {
+      byStage.design = byStage.design.filter(function (r) { return r !== 'visual-advisor'; });
+      byStage.review.push('visual-advisor');
+    }
+    var rows = Math.max.apply(null, stages.map(function (s) { return byStage[s].length; }));
+    var height = top + rows * (nodeH + gap) + 10;
+    svg.setAttribute('viewBox', '0 0 ' + (stages.length * colW) + ' ' + height);
+    var centers = {};
+    stages.forEach(function (stage, i) {
+      var x = i * colW + (colW - nodeW) / 2;
+      svg.appendChild(sv('text', { x: i * colW + colW / 2, y: 16, 'text-anchor': 'middle', 'class': 'col' }, T.stages[stage] || stage));
+      var ys = [];
+      byStage[stage].forEach(function (role, j) {
+        var y = top + j * (nodeH + gap);
+        ys.push(y + nodeH / 2);
+        var step = ticket ? ticket.steps[role] : null;
+        var required = ticket && ticket.required.indexOf(role) >= 0;
+        var cls = 'node ' + (step ? step.status : (required ? 'queued required' : 'optional'));
+        if (required) cls += ' required';
+        if (role === chosenRole) cls += ' selected';
+        var g = sv('g', { 'class': cls, tabindex: 0, role: 'button', 'aria-label': role + ' ' + (step ? st(step.status) : '') });
+        g.appendChild(sv('rect', { x: x, y: y, width: nodeW, height: nodeH, rx: 9 }));
+        g.appendChild(sv('text', { x: x + nodeW / 2, y: y + 19, 'text-anchor': 'middle', 'class': 'name' }, role));
+        var sub = step ? st(step.status) + (step.runs > 1 ? ' ×' + step.runs : '') : (required ? T.required : T.optional);
+        g.appendChild(sv('text', { x: x + nodeW / 2, y: y + 35, 'text-anchor': 'middle', 'class': 'muted', style: 'font-size:11px;fill:var(--muted)' }, sub));
+        g.onclick = function () { chosenRole = role; draw(); };
+        g.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chosenRole = role; draw(); } };
+        svg.appendChild(g);
+      });
+      centers[stage] = { x0: x, x1: x + nodeW, y: ys.length ? ys[0] : top + nodeH / 2,
+        done: !!ticket && byStage[stage].some(function (r) { var s = ticket.steps[r]; return s && (s.status === 'passed' || s.status === 'skipped'); }) };
+    });
+    for (var i = 0; i < stages.length - 1; i++) {
+      var a = centers[stages[i]], b = centers[stages[i + 1]];
+      var path = sv('path', { 'class': 'edge' + (a.done ? ' done' : ''), d: 'M' + a.x1 + ' ' + a.y + ' C' + (a.x1 + 14) + ' ' + a.y + ' ' + (b.x0 - 14) + ' ' + b.y + ' ' + (b.x0 - 4) + ' ' + b.y });
+      svg.insertBefore(path, svg.childNodes[1]);
+    }
+    var legend = $('legend'); clear(legend);
+    [['running', '--run'], ['passed', '--pass'], ['failed', '--fail'], ['blocked', '--block'], ['skipped', '--skip']].forEach(function (p) {
+      var span = el('span'); var i = el('i'); i.style.borderColor = 'var(' + p[1] + ')'; span.appendChild(i); span.appendChild(document.createTextNode(st(p[0]))); legend.appendChild(span);
+    });
+  }
+
+  function row(dl, label, value, href) {
+    if (value == null || value === '') return;
+    dl.appendChild(el('dt', {}, label));
+    var dd = el('dd');
+    if (href) { var a = el('a', { href: href, target: '_blank', rel: 'noopener noreferrer' }, value); dd.appendChild(a); } else dd.textContent = value;
+    dl.appendChild(dd);
+  }
+
+  function drawDetail() {
+    var box = $('detail'); clear(box);
+    var ticket = ticketOf();
+    if (!ticket) { box.appendChild(el('p', { 'class': 'empty' }, T.none)); return; }
+    box.appendChild(el('h2', {}, ticket.ticket + (ticket.title ? ' · ' + ticket.title : '')));
+    var dl = el('dl');
+    row(dl, T.lane, T.lanes[ticket.lane] || ticket.lane);
+    row(dl, T.status, st(ticket.status));
+    row(dl, T.pr, ticket.pr, ticket.pr && safeLink(ticket.pr));
+    row(dl, T.noteLabel, ticket.note);
+    box.appendChild(dl);
+    var open = ticket.status !== 'done' && ticket.status !== 'dropped';
+    var actions = el('div', { 'class': 'actions' });
+    var deliver = el('button', { type: 'button', 'class': 'primary' }, T.deliver);
+    deliver.disabled = !live || !open;
+    deliver.onclick = function () { send({ command: 'deliver-now', ticket: ticket.key }); };
+    actions.appendChild(deliver);
+    box.appendChild(actions);
+    box.appendChild(el('p', { 'class': 'why' }, T.deliverWhy));
+    if (!chosenRole) { box.appendChild(el('p', { 'class': 'muted' }, T.pick)); return; }
+    var step = ticket.steps[chosenRole] || {};
+    box.appendChild(el('h2', { style: 'margin-top:14px' }, T.detail + ': ' + chosenRole));
+    var dl2 = el('dl');
+    row(dl2, T.stage, T.stages[step.stage || state.roles[chosenRole]]);
+    row(dl2, T.status, step.status ? st(step.status) : (ticket.required.indexOf(chosenRole) >= 0 ? T.required : T.optional));
+    row(dl2, T.runs, step.runs ? String(step.runs) : '');
+    row(dl2, T.pr, step.pr, step.pr && safeLink(step.pr));
+    row(dl2, T.noteLabel, step.note);
+    var score = (state.scores || {})[chosenRole];
+    if (score) row(dl2, T.score, score.average + ' · ' + score.action + (score.reasons.length ? ' · ' + score.reasons.join('; ') : ''));
+    box.appendChild(dl2);
+    var acts = el('div', { 'class': 'actions' });
+    var skip = el('button', { type: 'button' }, T.skip);
+    var why = '';
+    if (chosenRole === 'chief-of-staff' || chosenRole === 'deliver-worker') why = T.coordWhy;
+    else if (ticket.required.indexOf(chosenRole) >= 0) why = T.requiredWhy;
+    skip.disabled = !live || !open || !!why || step.status === 'passed' || step.status === 'skipped';
+    skip.onclick = function () { send({ command: 'skip', ticket: ticket.key, role: chosenRole }); };
+    var rerun = el('button', { type: 'button' }, T.rerun);
+    rerun.disabled = !live || !open || chosenRole === 'chief-of-staff' || !step.status || step.status === 'running';
+    rerun.onclick = function () { send({ command: 'rerun', ticket: ticket.key, role: chosenRole }); };
+    acts.appendChild(skip); acts.appendChild(rerun);
+    box.appendChild(acts);
+    if (why) box.appendChild(el('p', { 'class': 'why' }, why));
+  }
+
+  function describe(c) {
+    var parts = [T.cmd[c.command] || c.command];
+    if (c.ticket) parts.push(c.ticket);
+    if (c.role) parts.push(c.role);
+    if (c.text) parts.push('“' + c.text + '”');
+    return parts.join(' · ');
+  }
+
+  function drawFeeds() {
+    var list = $('commands'); clear(list);
+    var cmds = (state.pending_commands || []).map(function (c) { return [c, T.pending]; })
+      .concat((state.answered_commands || []).map(function (c) { return [c, T[c.answer.status] + (c.answer.note ? ': ' + c.answer.note : '')]; }));
+    cmds.sort(function (a, b) { return (b[0].ts || '').localeCompare(a[0].ts || ''); });
+    cmds.slice(0, 20).forEach(function (p) {
+      var li = el('li'); li.appendChild(el('time', {}, clock(p[0].ts))); li.appendChild(document.createTextNode(describe(p[0]) + ' — ' + p[1])); list.appendChild(li);
+    });
+    var feed = $('feed'); clear(feed);
+    (state.recent || []).slice().reverse().forEach(function (e) {
+      var text = e.kind === 'round' ? T.round + ' ' + e.round + ' ' + st(e.status)
+        : e.kind === 'ticket' ? e.ticket + ' ' + st(e.status) + (e.lane ? ' (' + (T.lanes[e.lane] || e.lane) + ')' : '')
+        : e.kind === 'step' ? e.ticket + ' · ' + e.role + ' ' + st(e.status)
+        : (T.cmd[e.kind] || e.kind) + ' ' + st(e.status);
+      if (e.note) text += ' — ' + e.note;
+      var li = el('li'); li.appendChild(el('time', {}, clock(e.ts))); li.appendChild(document.createTextNode(text)); feed.appendChild(li);
+    });
+  }
+
+  function draw() {
+    if (!state) return;
+    drawHeader(); drawTickets(); drawChart(); drawDetail(); drawFeeds();
+    $('send-note').disabled = !live;
+  }
+
+  function setConn(ok) {
+    $('conn').firstChild.className = 'dot' + (ok ? ' live' : '');
+    $('conn-text').textContent = live ? (ok ? T.live : T.offline) : T.snapshot + ' · ' + T.taken + ' ' + clock(BOOT && BOOT.taken);
+  }
+
+  function refresh() {
+    fetch('/state', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (s) { state = s; setConn(true); draw(); }).catch(function () { setConn(false); });
+  }
+
+  $('send-note').onclick = function () {
+    var text = $('note').value.trim();
+    if (!text) return;
+    send({ command: 'note', text: text });
+    $('note').value = '';
+  };
+
+  setConn(live);
+  draw();
+  if (live) {
+    if (window.EventSource) {
+      var source = new EventSource('/events');
+      source.onmessage = function (m) { try { state = JSON.parse(m.data); setConn(true); draw(); } catch (e) { /* ignore a torn frame */ } };
+      source.onerror = function () { setConn(false); };
+      source.onopen = function () { setConn(true); };
+    } else {
+      setInterval(refresh, 2000);
+    }
+  }
+})();
+</script>
+</body>
+</html>
