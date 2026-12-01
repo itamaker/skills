@@ -4,6 +4,7 @@
 import argparse
 import importlib.util
 import json
+import os
 from pathlib import Path
 import runpy
 import shlex
@@ -91,12 +92,15 @@ def bridge(text):
     raw = data['arguments']
     if not raw.strip():
         return context_flags(data), None
-    if not raw.lstrip().startswith('--'):
+    web = raw.split(None, 1)[0] == 'web'
+    if not raw.lstrip().startswith('--') and not web:
         return None, raw
     arguments = shlex.split(raw)
     private = {f'--{key.replace("_", "-")}' for key in CONTEXT}
     if any(token.split('=', 1)[0] in private or token == '--input-json' for token in arguments):
         raise CommandError('Host context must be provided by the bridge, not embedded in skill arguments')
+    if web:
+        return ['web', *context_flags(data), *arguments[1:]], None
     return [*context_flags(data), *arguments], None
 
 
@@ -118,6 +122,43 @@ def ship(path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.inspect(path)
+
+
+def web(argv, cwd=None):
+    """Validate `/shipyard web` and tell the host how to start the page (web.md)."""
+    command = Parser(prog='shipyard web', allow_abbrev=False)
+    command.add_argument('--port', type=int, default=8787, action=Once)
+    command.add_argument('--snapshot', nargs=0, default=False, action=Once,
+                         help='Write a static, read-only page instead of starting the live server')
+    command.add_argument('--live', nargs=0, default=False, action=Once,
+                         help='Start the live server even in a cloud session')
+    for key in sorted(CONTEXT):
+        flag = f'--{key.replace("_", "-")}'
+        if key in ('trust_project', 'no_project_settings'):
+            command.add_argument(flag, nargs=0, default=False, action=Once, help=argparse.SUPPRESS)
+        else:
+            command.add_argument(flag, action=Once, help=argparse.SUPPRESS)
+    args = command.parse_args(argv)
+    if args.snapshot and args.live:
+        raise CommandError('Choose --snapshot or --live, not both')
+    if not 0 <= args.port <= 65535:
+        raise CommandError('--port must be between 0 and 65535')
+    start = Path(args.project or cwd or Path.cwd())
+    top = subprocess.run(['git', '-C', str(start), 'rev-parse', '--show-toplevel'],
+                         capture_output=True, text=True)
+    project = Path(top.stdout.strip()) if top.returncode == 0 else start
+    cloud = os.environ.get('CLAUDE_CODE_REMOTE', '').lower() == 'true'
+    view = 'snapshot' if args.snapshot or (cloud and not args.live) else 'live'
+    script = str(Path(__file__).with_name('web.py'))
+    snapshot = str(project / '.shipyard/shipyard-run.html')
+    return {
+        'mode': 'web', 'view': view, 'cloud': cloud, 'project': str(project),
+        'live_command': [sys.executable or 'python3', script, '--project', str(project), '--port', str(args.port)],
+        'snapshot_command': [sys.executable or 'python3', script, '--project', str(project), '--snapshot', snapshot],
+        'snapshot_path': snapshot,
+        'note': 'Follow web.md: run live_command in the background and give the user the printed url, '
+                'or run snapshot_command and publish or attach the file.',
+    }
 
 
 def assignment(value):
@@ -154,6 +195,8 @@ def handle(argv, *, backend=None, cwd=None, input_text=None):
         raise CommandError('--input-json must be the only outer option')
     if not argv:
         return ship(cwd)
+    if argv[0] == 'web':
+        return web(argv[1:], cwd)
     if not argv[0].startswith('--'):
         return {'mode': 'natural', 'text': ' '.join(argv)}
     command = parser()
