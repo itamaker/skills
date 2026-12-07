@@ -12,6 +12,9 @@ lessons:
   - id: ca-004
     added: 2026-11-29
     status: active
+  - id: ca-005
+    added: 2026-12-07
+    status: active
 ---
 
 # Code-advisor lessons
@@ -46,3 +49,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Checking only the listed fixes, so each round surfaces a new defect of the same class that the previous pass never looked for.
 - Do instead: Re-probe the whole affected surface as if reviewing it for the first time, hunting for other instances of the same defect class — not just ticking the listed items.
 - Why: A fix list describes what was changed, not what is still wrong; a checklist review can only confirm the list.
+
+## [ca-005] When one quantity appears in two related checks, verify from the source whether it is the same variable
+
+- Trigger: A spec or evidence paraphrase uses one bare quantity name (for example "count") in two places — a gate and a formula.
+- Pattern: Implementing both with different variables because the paraphrase leaves the identity ambiguous, then writing a test that pins the wrong outcome.
+- Do instead: Resolve the identity from the primary source (the same slot or variable in the underlying artefact, or the same field in the spec) before implementing, and name the quantity explicitly in code and comments.
+- Why: Two checks sharing one variable is a common shape, and the paraphrase hides it until a test bakes in the wrong value.

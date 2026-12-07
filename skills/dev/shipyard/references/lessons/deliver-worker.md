@@ -39,6 +39,9 @@ lessons:
   - id: dw-013
     added: 2026-11-30
     status: active
+  - id: dw-014
+    added: 2026-12-07
+    status: active
 ---
 
 # Deliver-worker lessons
@@ -136,3 +139,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Trusting `pkg-config --modversion` (or any version print) — it answers for the named package alone and succeeds while a transitive requirement is still missing.
 - Do instead: Gate on the check that resolves the whole closure (`pkg-config --exists` for pkg-config modules) and iterate on its missing-package errors until it passes.
 - Why: The version print proves the top package exists; only the closure check proves the compiler can use it, and the gap costs one failed build per missing leaf.
+
+## [dw-014] Point a package build at the same home-disk temp dirs as the test runs
+
+- Trigger: Packaging or building after an environment replacement, where test runs already use home-disk temporary directories.
+- Pattern: Invoking the package script with no temp-dir override, so the build cache defaults to the small system temp filesystem and dies with "no space left on device".
+- Do instead: Export the same home-disk temp directories for the package invocation as for the test runs, creating them first, and treat a disk-space build failure as a temp-dir problem before suspecting the code.
+- Why: The build cache is larger than test binaries, so the same small temp filesystem that fits tests still fills under a build — and the error reads as a build defect, not a location defect.

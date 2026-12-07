@@ -90,6 +90,12 @@ lessons:
   - id: iw-030
     added: 2026-11-30
     status: active
+  - id: iw-031
+    added: 2026-12-07
+    status: active
+  - id: iw-032
+    added: 2026-12-07
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -306,3 +312,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Undoing the break with `git checkout -- <file>`, which reverts the whole file and silently wipes the lane's own changes in it.
 - Do instead: Save a copy of the good file first, apply the break, then restore from the saved copy and diff to confirm the restoration is byte-identical.
 - Why: A whole-file revert destroys the work the test was written to cover, and the rewrite that follows is unverified duplication.
+
+## [iw-031] Pin a "verbatim" external value with its literal, not with a constant that aliases it
+
+- Trigger: A test claims a value (an error string, a header, a code) matches an external source verbatim.
+- Pattern: Asserting the value against a named constant that itself holds the value, so the test passes even when the constant is wrong.
+- Do instead: Assert the constant equals the literal taken from the source, in the same test that asserts the behaviour.
+- Why: The alias hides the very deviation the test exists to catch, and a one-character drift then survives review precisely because the test is green.
+
+## [iw-032] A fallibility claim needs its archived artifact, not a sentence
+
+- Trigger: A worker reports a differential or mutation harness as proof that a new test can fail.
+- Pattern: The report sentence claims the legs failed as designed, but no harness directory, script, or log is archived anywhere checkable.
+- Do instead: Archive the harness (script, per-leg logs, baseline checksums) under the evidence directory and cite its path; treat an unarchived claim as unproven in the review.
+- Why: Without the artifact the claim cannot be re-checked, and it silently degrades from evidence to trust — exactly where a wrong test would hide.

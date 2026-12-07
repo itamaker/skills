@@ -27,6 +27,9 @@ lessons:
   - id: pm-009
     added: 2026-11-30
     status: active
+  - id: pm-010
+    added: 2026-12-07
+    status: active
 ---
 
 # Project-manager lessons
@@ -96,3 +99,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Sending the work back for another review round, or treating the conditional verdict as a block.
 - Do instead: The coordinator runs those checks itself and records the substitution explicitly; a file-only re-review does not block a merge the coordinator has independently verified.
 - Why: The review itself was delivered and only its execution was missing; re-asking the reviewer re-runs the whole review for a gap the coordinator can close directly.
+
+## [pm-010] A conditional verdict with an exactly specified small fix is closed by the coordinator, not re-dispatched
+
+- Trigger: A reviewer's verdict is conditional on a defect whose fix is exactly specified (file, lines, replacement) and small enough to apply without design judgment.
+- Pattern: Re-dispatching the worker for a one-line change, costing a full round trip for work the specification already contains.
+- Do instead: The coordinator applies the fix on the lane branch, runs the verification the reviewer named, commits it as a fix commit, and merges; re-dispatch only when the fix needs design judgment the specification does not supply.
+- Why: The round trip costs more than the fix, and the exact specification plus the coordinator's own re-run is the same evidence a re-dispatch would produce — unlike pm-009, which covers a verdict conditional only because checks were never run.
