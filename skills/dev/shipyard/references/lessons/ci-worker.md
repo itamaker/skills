@@ -18,6 +18,9 @@ lessons:
   - id: cw-006
     added: 2026-11-30
     status: active
+  - id: cw-007
+    added: 2026-12-08
+    status: active
 ---
 
 # CI-worker lessons
@@ -66,3 +69,10 @@ work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Reverting only the function name while keeping the helper's argument list (the helper takes `(t, st, opts)`, the direct call takes `(st, opts)`), so the leg fails with a compile error instead of the intended lint failure; and a break leg with no restore, so a mid-leg failure leaves the break worktree dirty for the next run.
 - Do instead: Rewrite the whole call expression (name and arguments) in the mutation, assert the failure output contains the expected signal (not just a non-zero exit), and install an EXIT-trap restore in every break leg.
 - Why: A compile error "fails" the leg for the wrong reason and hides whether the test actually discriminates; a dirty break worktree poisons the next harness run.
+
+## [cw-007] Archive the CI run's full log and the failing gate's log as round evidence
+
+- Trigger: A CI run finishes with a failing gate.
+- Pattern: Reporting the gate result from the console summary while the per-gate log is deleted or never saved, so a later reader cannot re-check what failed.
+- Do instead: Save the full run log and the failing gate's log under the round's evidence directory, and cite their paths in the triage note; treat a gate result without its log as unproven.
+- Why: The summary names the gate, not the failure; without the log the triage is trust, and a missing log is exactly what a wrong "flake" call would hide behind.

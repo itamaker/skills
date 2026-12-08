@@ -15,6 +15,9 @@ lessons:
   - id: ca-005
     added: 2026-12-07
     status: active
+  - id: ca-006
+    added: 2026-12-08
+    status: active
 ---
 
 # Code-advisor lessons
@@ -56,3 +59,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Implementing both with different variables because the paraphrase leaves the identity ambiguous, then writing a test that pins the wrong outcome.
 - Do instead: Resolve the identity from the primary source (the same slot or variable in the underlying artefact, or the same field in the spec) before implementing, and name the quantity explicitly in code and comments.
 - Why: Two checks sharing one variable is a common shape, and the paraphrase hides it until a test bakes in the wrong value.
+
+## [ca-006] Diff a stale-based branch against its merge-base, not against the main tip
+
+- Trigger: Reviewing a branch whose base is behind the main tip.
+- Pattern: Diffing the branch against the main tip, so a commit that landed on main after the fork reads as a deletion by the branch.
+- Do instead: Diff against the true merge-base, state the base in the review, and treat any file in the tip-diff that is not in the merge-base diff as main's own work, not the branch's.
+- Why: The tip diff mixes the branch's work with main's later commits, and a phantom deletion can block a merge or, worse, be "fixed" by deleting real work.

@@ -30,6 +30,9 @@ lessons:
   - id: pm-010
     added: 2026-12-07
     status: active
+  - id: pm-011
+    added: 2026-12-08
+    status: active
 ---
 
 # Project-manager lessons
@@ -106,3 +109,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Re-dispatching the worker for a one-line change, costing a full round trip for work the specification already contains.
 - Do instead: The coordinator applies the fix on the lane branch, runs the verification the reviewer named, commits it as a fix commit, and merges; re-dispatch only when the fix needs design judgment the specification does not supply.
 - Why: The round trip costs more than the fix, and the exact specification plus the coordinator's own re-run is the same evidence a re-dispatch would produce — unlike pm-009, which covers a verdict conditional only because checks were never run.
+
+## [pm-011] Rebase a lane branch onto current main before merging, and check the range diff
+
+- Trigger: A lane branch was forked before a commit landed on main.
+- Pattern: Merging the branch as-is, so a diff against the main tip shows the just-landed main commit as a deletion — and any squash or diff-apply of that range silently deletes it.
+- Do instead: Rebase the branch onto the current main tip before merging, then confirm the range diff no longer touches files outside the lane.
+- Why: A plain merge preserves the main commit, but the misleading range diff invites a destructive merge method, and the rebase is conflict-free when the main commit touches only files outside the lane.
