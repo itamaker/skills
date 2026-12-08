@@ -18,6 +18,9 @@ lessons:
   - id: ca-006
     added: 2026-12-08
     status: active
+  - id: ca-007
+    added: 2026-12-08
+    status: active
 ---
 
 # Code-advisor lessons
@@ -66,3 +69,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Diffing the branch against the main tip, so a commit that landed on main after the fork reads as a deletion by the branch.
 - Do instead: Diff against the true merge-base, state the base in the review, and treat any file in the tip-diff that is not in the merge-base diff as main's own work, not the branch's.
 - Why: The tip diff mixes the branch's work with main's later commits, and a phantom deletion can block a merge or, worse, be "fixed" by deleting real work.
+
+## [ca-007] A class deletion needs a live-data test
+
+- Trigger: Deleting UI copy as a class (for example every empty-state string).
+- Pattern: Deleting strings that render only when live data exists (server-supplied per-field help, truncation caveats) along with the static filler.
+- Do instead: For each string, check its render condition: if it appears only when live data exists, it is information, not filler — restore it and record the distinction.
+- Why: A class rule cannot tell static filler from conditional information; the render condition is the discriminator, and deleting live information removes functionality the user never asked to remove.

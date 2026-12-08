@@ -96,6 +96,9 @@ lessons:
   - id: iw-032
     added: 2026-12-07
     status: active
+  - id: iw-033
+    added: 2026-12-08
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -326,3 +329,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The report sentence claims the legs failed as designed, but no harness directory, script, or log is archived anywhere checkable.
 - Do instead: Archive the harness (script, per-leg logs, baseline checksums) under the evidence directory and cite its path; treat an unarchived claim as unproven in the review.
 - Why: Without the artifact the claim cannot be re-checked, and it silently degrades from evidence to trust — exactly where a wrong test would hide.
+
+## [iw-033] Verify the served artifact before trusting a screenshot
+
+- Trigger: Verifying a UI change by screenshotting a locally served app after rebuilding it.
+- Pattern: A stale process still holds the port, so the rebuilt binary fails to bind and the screenshots show the old UI; identical before/after image hashes are the tell.
+- Do instead: Before screenshotting, confirm the served asset is the new build (grep or hash the served file, or verify the serving process is the new one); kill stale holders by PID first and re-verify.
+- Why: A screenshot of the old build proves nothing about the new one, and the failure mode is silent — the shots look plausible until the hashes are compared.
