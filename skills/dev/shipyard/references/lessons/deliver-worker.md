@@ -95,7 +95,7 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 
 - Trigger: A release bump rewrites version strings mechanically across files.
 - Pattern: The rewrite also touches historical mentions of past versions, corrupting the record.
-- Do instead: Restrict the rewrite to live version declarations; revert any historical mention it touched. Verify the bump touched the same files and the same line count as the previous bump, as the test that only the current version was rewritten.
+- Do instead: Restrict the rewrite to live version declarations; revert any historical mention it touched. Verify by reading every changed hunk in documentation, not by count alone: when the same historical line is rewritten by every bump, the file and line counts match the previous bump exactly while the corruption repeats.
 - Why: History must keep referring to the release it happened in.
 
 ## [dw-008] Do not downgrade a security-patched library to satisfy a dependency install

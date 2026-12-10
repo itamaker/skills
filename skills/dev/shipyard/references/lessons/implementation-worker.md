@@ -99,6 +99,12 @@ lessons:
   - id: iw-033
     added: 2026-12-08
     status: active
+  - id: iw-034
+    added: 2026-12-10
+    status: active
+  - id: iw-035
+    added: 2026-12-10
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -336,3 +342,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: A stale process still holds the port, so the rebuilt binary fails to bind and the screenshots show the old UI; identical before/after image hashes are the tell.
 - Do instead: Before screenshotting, confirm the served asset is the new build (grep or hash the served file, or verify the serving process is the new one); kill stale holders by PID first and re-verify.
 - Why: A screenshot of the old build proves nothing about the new one, and the failure mode is silent — the shots look plausible until the hashes are compared.
+
+## [iw-034] A test double must finish the protocol's close handshake before tearing down the transport
+
+- Trigger: A test double ends a session and then closes the connection.
+- Pattern: Tearing down the transport as soon as the session's last data is sent, so teardown races the client's close handshake and the close frame is lost whenever teardown wins — an intermittent failure under the race detector that looks like a defect in the shared close path.
+- Do instead: Wait for the read loop to end — close frame received or read error — before closing the transport, and do not let a failed write abort the read loop; verify with repeated runs under the race detector plus a control run through the shared path.
+- Why: Teardown that beats the close handshake turns a deterministic exchange into a race, and the resulting flake misleads diagnosis toward the shared path that was never at fault.
+
+## [iw-035] Tests use synthetic credentials and loopback stubs only; verify by searching the change for the real secret
+
+- Trigger: A lane's tests need credentials or a remote endpoint to exercise a client.
+- Pattern: Using real credentials or live endpoints in tests, fixtures, or logs, so secret material lands in the repo or the test output.
+- Do instead: Test with synthetic credentials against loopback stubs only, never dial out to a live endpoint, and search the change for the real secret material before submitting — treat any hit as a blocker.
+- Why: Synthetic data keeps secrets out of the repo, logs, and history entirely, and the search is the check that the rule was actually followed rather than merely intended.
