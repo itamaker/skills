@@ -21,6 +21,9 @@ lessons:
   - id: ca-007
     added: 2026-12-08
     status: active
+  - id: ca-008
+    added: 2026-12-10
+    status: active
 ---
 
 # Code-advisor lessons
@@ -76,3 +79,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Deleting strings that render only when live data exists (server-supplied per-field help, truncation caveats) along with the static filler.
 - Do instead: For each string, check its render condition: if it appears only when live data exists, it is information, not filler — restore it and record the distinction.
 - Why: A class rule cannot tell static filler from conditional information; the render condition is the discriminator, and deleting live information removes functionality the user never asked to remove.
+
+## [ca-008] Verify an "untouched" claim against the prior state, not the current one
+
+- Trigger: A worker reports a set of items as "untouched" or "unchanged" by its lane.
+- Pattern: Accepting the claim from the current state alone — the items look bare or unchanged now, so the claim reads as true.
+- Do instead: Check the claim against the prior state (the diff or the previous round's evidence): confirm each item was already in that state before the prior work, and treat an item whose current state was itself produced by an earlier change as changed, not untouched.
+- Why: A current state can be the product of an earlier deletion or edit, so "looks untouched now" is not proof nothing changed; only the prior state shows whether the claim holds.
