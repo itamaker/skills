@@ -54,6 +54,7 @@ def parser():
     personas.add_argument('--persona', action=Once, metavar='ROLE:ID', help='Save a personal role profile selection shared by both clients')
     personas.add_argument('--persona-create', action=Once, metavar='ID', help='Create a personal Markdown profile')
     personas.add_argument('--persona-reset', action=Once, metavar='ROLE', help='Restore a role default profile')
+    result.add_argument('--mcp', action=Once, metavar='on|off|status', help='Optional MCP guidance switch (off unless set); add --capabilities, --save project|user')
     result.add_argument('--name', action=Once, help='Display name for a new profile')
     result.add_argument('--traits', action=Once, help='Behavioral traits for a new profile')
     result.add_argument('--client', choices=('codex', 'claude'), action=Once, help=argparse.SUPPRESS)
@@ -161,6 +162,57 @@ def web(argv, cwd=None):
     }
 
 
+def mcp_module():
+    spec = importlib.util.spec_from_file_location('shipyard_mcp_frontend', Path(__file__).with_name('mcp_settings.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def mcp(argv, cwd=None, module=None):
+    """`/shipyard --mcp on|off|status`: the optional MCP switch (configuration.md#mcp-switch)."""
+    command = Parser(prog='shipyard --mcp', allow_abbrev=False)
+    command.add_argument('--mcp', choices=('on', 'off', 'status'), required=True, action=Once)
+    command.add_argument('--capabilities', action=Once, metavar='LIST|all',
+                         help='Comma-separated capabilities to allow when on, or all')
+    command.add_argument('--save', choices=('project', 'user'), action=Once,
+                         help='Persist the switch instead of applying it to this round only')
+    command.add_argument('--preview', nargs=0, default=False, action=Once,
+                         help='Validate a save without writing')
+    for key in sorted(CONTEXT):
+        flag = f'--{key.replace("_", "-")}'
+        if key in ('trust_project', 'no_project_settings'):
+            command.add_argument(flag, nargs=0, default=False, action=Once, help=argparse.SUPPRESS)
+        else:
+            command.add_argument(flag, action=Once, help=argparse.SUPPRESS)
+    if '--help' in argv:
+        return {'mode': 'help', 'text': command.format_help()}
+    args = command.parse_args(argv)
+    if args.mcp == 'status' and (args.capabilities is not None or args.save or args.preview):
+        raise CommandError('--mcp status takes no other option')
+    if args.mcp == 'off' and args.capabilities is not None:
+        raise CommandError('--capabilities applies only with --mcp on')
+    if args.preview and not args.save:
+        raise CommandError('--preview applies only with --save')
+    module = module or mcp_module()
+    # Same trust rules as `--config`: the host's established Git root counts unless saving personally.
+    context = {'project': args.project, 'user_config': args.user_config,
+               'no_project': args.no_project_settings or args.save == 'user',
+               'trust_project': args.trust_project or args.save != 'user', 'cwd': cwd}
+    values = {} if args.mcp == 'status' else {'mcp': args.mcp}
+    if args.capabilities is not None:
+        values['capabilities'] = args.capabilities
+    if args.mcp == 'status':
+        return {'mode': 'mcp_status', **module.resolve(**context)}
+    if args.save is None:
+        return {'mode': 'mcp_round_intent', 'record': True,
+                'note': 'Applies to this round only: record it in the coordinator task record and in the round note.',
+                **module.resolve(request=values, **context)}
+    scope = 'user' if args.save == 'user' else 'project'
+    return {'mode': 'mcp_settings', 'preview': args.preview,
+            **module.save(scope, values, apply=not args.preview, **context)}
+
+
 def assignment(value):
     if value == 'auto':
         return {'tier': 'auto'}
@@ -197,6 +249,8 @@ def handle(argv, *, backend=None, cwd=None, input_text=None):
         return ship(cwd)
     if argv[0] == 'web':
         return web(argv[1:], cwd)
+    if any(token == '--mcp' or token.startswith('--mcp=') for token in argv):
+        return mcp(argv, cwd)
     if not argv[0].startswith('--'):
         return {'mode': 'natural', 'text': ' '.join(argv)}
     command = parser()
@@ -258,8 +312,12 @@ def handle(argv, *, backend=None, cwd=None, input_text=None):
     if args.config:
         targets = [summary(target, backend.resolve(args.client, role, stage=stage, **context))
                    for target, (stage, role) in TARGETS.items()]
+        try:
+            switch = mcp_module().resolve(**{key: context[key] for key in ('project', 'user_config', 'no_project', 'trust_project', 'cwd')})['line']
+        except ValueError as error:
+            switch = f'MCP: unreadable ({error})'
         return {'mode': 'config', 'scope': scope, 'client': args.client, 'targets': targets,
-                'effective_model': None, 'effective_effort': None}
+                'mcp': switch, 'effective_model': None, 'effective_effort': None}
     batch = backend.configure_batch(args.client, scope, operations, apply=not args.preview, **context)
     return {'mode': 'settings', 'scope': scope, 'client': args.client,
             'applied': batch['applied'], 'preview': args.preview,
