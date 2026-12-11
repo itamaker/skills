@@ -1,6 +1,6 @@
 # Muse host mapping
 
-Shipyard 2.3.1 assumes a Codex/Claude host. This file maps every Shipyard
+Shipyard 2.3.2 assumes a Codex/Claude host. This file maps every Shipyard
 concept to Muse, decoupled from the Codex/Claude documentation: nothing in
 the Codex/Claude sections changes meaning because of this file, and this
 file is the only place Muse behavior is described. The Muse install route
@@ -86,6 +86,14 @@ per-task model override on this host. Selection is a plan only:
 - A saved `muse` key, if one ever exists, only feeds the recorded
   request. It cannot change the model any spawned subagent runs on,
   because spawn takes no model/effort parameters.
+
+## MCP switch: recorded in the task record
+
+The MCP switch ([mcp.md](mcp.md)) is off unless the user turns it on.
+Muse has no `--mcp` command and no switch file: record `MCP: on` (with
+the allowed capabilities) or `MCP: off` in the task record, and pass the
+`Tools:` / `If missing:` brief lines only while it is on. The
+`SHIPYARD_MCP` environment value, where set, is the default.
 
 ## Verification stages: local equivalents, Actions not assumed
 

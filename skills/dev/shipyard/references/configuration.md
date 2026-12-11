@@ -50,6 +50,16 @@ Every participating `max_tier` is a planning ceiling: the strictest one wins. A 
 
 The helper validates settings and selected policy, previews without writes, and uses a lock, backup, and atomic replacement for an explicit save. It touches only its selected settings file and associated lock/backups, not client global/native configuration. Malformed settings or missing/invalid selected policies fail visibly rather than silently reverting to bundled defaults.
 
+## MCP switch
+
+The switch turns on Shipyard's MCP guidance ([mcp.md](mcp.md)); it is off unless a layer sets it. Layers, highest first: the current request (`/shipyard --mcp on|off`, this round only) → `SHIPYARD_MCP=on|off` → project `.shipyard/mcp-settings.json` → personal `mcp-settings.json` beside the personal model settings (`$XDG_CONFIG_HOME/shipyard/` or `~/.config/shipyard/`) → off. `capabilities` resolves the same way, independently of `mcp`.
+
+```json
+{"version": 1, "mcp": "on", "capabilities": ["browser", "repo-host"]}
+```
+
+`mcp` is `on` or `off`; `capabilities` is `"all"` or a list from the [capability table](mcp.md#inventory). Unknown keys, values or a non-`on|off` environment value fail visibly. The file is separate from `model-settings.json`, which accepts only its own keys. Project trust, `--project`, `--trust-project`, `--no-project-settings` and `--user-config` work as for model settings; a save uses the same preview, lock, backup and atomic replacement. The helper is `scripts/mcp_settings.py status|set`; `/shipyard --mcp` calls it. `/shipyard --config` adds an `mcp` line with the resolved value and source. Muse: record the switch in the task record; there is no file.
+
 ## Saved custom policies and reload
 
 To change tier mappings or add a model, create a validated custom policy based on `assets/model-policy.json`, then save its path at the client-default scope:

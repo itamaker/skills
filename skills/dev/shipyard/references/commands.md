@@ -69,6 +69,20 @@ The JSON bridge rejects duplicate/unknown keys and embedded host-context flags. 
 
 These flags control future new agents' requested settings. A host's immutable role configuration, environment, model restrictions, or unavailable override fields can still prevent application. Preserve requested/effective separation and verify actual settings through host metadata as described in [models.md](models.md).
 
+## MCP switch
+
+MCP guidance is optional and off unless set. Through the same JSON bridge:
+
+```text
+/shipyard --mcp status
+/shipyard --mcp on --capabilities browser,repo-host
+/shipyard --mcp off
+/shipyard --mcp on --save project --preview
+/shipyard --mcp on --save user
+```
+
+`status` is read-only and returns mode `mcp_status` with the resolved line and its source. `on`/`off` without `--save` returns `mcp_round_intent` with `record=true`: it applies to this round only, so record it in the coordinator task record and the round note; nothing is written. `--save project|user` writes the switch file (mode `mcp_settings`); add `--preview` to validate without writing. `--capabilities` takes `all` or a comma list of `browser`, `design`, `repo-host`, `deploy`, `observability`, `tracker`, `docs`, and is rejected with `off`. `--mcp` cannot be combined with stage or role prompt flags. Layers and file format: [configuration.md](configuration.md#mcp-switch); what changes when it is on: [mcp.md](mcp.md).
+
 ## Role prompt commands
 
 One of `--personas`, `--persona-show ROLE`, `--persona ROLE:ID`, `--persona-create ID --name NAME --traits TEXT`, or `--persona-reset ROLE`, through the same JSON bridge. They operate on personal profiles shared by both clients. [personas.md](personas.md) covers how a role applies the result.

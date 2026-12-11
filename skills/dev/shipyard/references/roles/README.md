@@ -27,4 +27,6 @@ Open: <unverified criteria, risks, anything still unknown>
 Next: <the one next action and who takes it>
 ```
 
+When the [MCP switch](../mcp.md) is on, a brief may add `Tools:` and `If missing:` lines after the header; a role with no `Tools:` line uses no MCP tools. With the switch off these lines never appear.
+
 Keep briefs to the facts the role needs: paths and excerpts, not whole conversations. Keep returns to what the receiver acts on; logs stay in artifacts and only the lines that explain a failure are quoted.

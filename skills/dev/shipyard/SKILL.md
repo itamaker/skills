@@ -13,7 +13,7 @@ If the text after the skill name (`/shipyard`, `/itamaker-skills:shipyard` in th
 
 Copying the skill into a repository is not using it. When you coordinate development under Shipyard, do these before the first edit of a round, and say in one line which ones apply:
 
-1. Read your lessons file and load your role's stage prompt (below).
+1. Read your lessons file and load your role's stage prompt (below). The coordinator also checks the MCP switch (`/shipyard --mcp status`, off unless set) and writes its line into the round note.
 2. Read the project's [delivery policy](references/delivery.md#standing-delivery-policy). Where the user has set none, ask once for the targets you will deliver to, record their answer, and do not ask again.
 3. Put each change in a lane (below). The lane sets its gates; record a skipped gate only when the lane calls for it.
 4. For more than one ticket in flight, keep a ticket board (the project's task record) with each ticket's state. A single fast-lane change needs no board beyond its PR.
@@ -38,6 +38,7 @@ A round ends only when its tickets are done, blocked on something only the user 
 - **Lessons:** at entry, read your own `references/lessons/<role>.md` (for example [lessons/chief-of-staff.md](references/lessons/chief-of-staff.md)). The coordinator also reads the lessons of each role it staffs this round; a fast-lane change needs only its own.
 - **Run log:** the coordinator records each round, ticket and role step with `scripts/run_log.py --emit` ([web.md](references/web.md#run-log)); it feeds `/shipyard web`. Answer any `pending_commands` the call returns before the next dispatch ([commands from the page](references/web.md#commands-from-the-page)). A fast-lane change logs its ticket and its end.
 - **Coordinator / PM:** read [coordination.md](references/coordination.md) for dispatch, exclusive ownership, milestones, and recovery; a fast-lane change skips it. Read [verification.md](references/verification.md) when defining checks or accepting a revision.
+- **MCP tools:** read [mcp.md](references/mcp.md) only when the MCP switch is on; with it off, briefs carry no tool list.
 - **Model choice:** read [models.md](references/models.md) before starting a subagent only when the subagent tool accepts a model or effort, or the user names a model, tier or effort. Otherwise dispatch with the host's default and keep no model record.
 - **Implementation worker:** read [implementation.md](references/implementation.md). Run only tests and checks related to the ticket's behavior and affected dependencies; full-suite execution belongs to the coordinator's CI/integration stage.
 - **Advisor:** answer the bounded question using current evidence. Remain read-only, return actionable findings, and finish without spawning helpers. Read [verification.md](references/verification.md) only when test/acceptance policy is the question.
