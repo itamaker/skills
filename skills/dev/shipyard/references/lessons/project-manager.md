@@ -33,6 +33,9 @@ lessons:
   - id: pm-011
     added: 2026-12-08
     status: active
+  - id: pm-012
+    added: 2026-12-13
+    status: active
 ---
 
 # Project-manager lessons
@@ -116,3 +119,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Merging the branch as-is, so a diff against the main tip shows the just-landed main commit as a deletion — and any squash or diff-apply of that range silently deletes it.
 - Do instead: Rebase the branch onto the current main tip before merging, then confirm the range diff no longer touches files outside the lane.
 - Why: A plain merge preserves the main commit, but the misleading range diff invites a destructive merge method, and the rebase is conflict-free when the main commit touches only files outside the lane.
+
+## [pm-012] Persist resumable state before an interruptible step
+
+- Trigger: The coordinator is about to run a long or interruptible step (full CI, packaging, a release sequence) or pause a round with work remaining.
+- Pattern: Keeping the verified facts and the remaining steps only in the conversation, so if the coordinator dies mid-step a successor must redo finished verification or guess what was already established.
+- Do instead: Before the step, write to disk the exact remaining steps in order, the verified facts with their evidence (log paths, exit codes, exact file sets and counts), and any drafted artifacts; a successor resumes from that note and re-verifies only what the note does not establish.
+- Why: Coordinators and sessions die mid-round; persisted state is what makes pickup cheap and safe instead of a re-run of the whole round.

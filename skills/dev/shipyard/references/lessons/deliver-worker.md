@@ -42,6 +42,9 @@ lessons:
   - id: dw-014
     added: 2026-12-07
     status: active
+  - id: dw-015
+    added: 2026-12-13
+    status: active
 ---
 
 # Deliver-worker lessons
@@ -146,3 +149,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Invoking the package script with no temp-dir override, so the build cache defaults to the small system temp filesystem and dies with "no space left on device".
 - Do instead: Export the same home-disk temp directories for the package invocation as for the test runs, creating them first, and treat a disk-space build failure as a temp-dir problem before suspecting the code.
 - Why: The build cache is larger than test binaries, so the same small temp filesystem that fits tests still fills under a build — and the error reads as a build defect, not a location defect.
+
+## [dw-015] Check the tree for build-tool side effects after packaging
+
+- Trigger: A package or release build has just finished successfully.
+- Pattern: Treating the release as done without looking at the working tree, while the build tool has rewritten module or lock files (for example recording new transitive dependencies) and left them uncommitted.
+- Do instead: Run a status check immediately after packaging; if build tools modified tracked files, review the diff and commit the legitimate dependency records so the repository matches what shipped.
+- Why: The shipped artifact was built against the rewritten files; leaving them uncommitted makes the next checkout differ from the release and the next build re-derive or fail on the mismatch.
