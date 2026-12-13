@@ -24,6 +24,9 @@ lessons:
   - id: ca-008
     added: 2026-12-10
     status: active
+  - id: ca-009
+    added: 2026-12-14
+    status: active
 ---
 
 # Code-advisor lessons
@@ -86,3 +89,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Accepting the claim from the current state alone — the items look bare or unchanged now, so the claim reads as true.
 - Do instead: Check the claim against the prior state (the diff or the previous round's evidence): confirm each item was already in that state before the prior work, and treat an item whose current state was itself produced by an earlier change as changed, not untouched.
 - Why: A current state can be the product of an earlier deletion or edit, so "looks untouched now" is not proof nothing changed; only the prior state shows whether the claim holds.
+
+## [ca-009] Re-review the fix diff, not just the original findings
+
+- Trigger: A conditional verdict's blocker fix comes back for the flip-to-GO check.
+- Pattern: Verifying only that the named findings are addressed, while the fix itself introduces a new defect in the same guarantee it was repairing (for example a retry mechanism whose retries can never succeed).
+- Do instead: Review the fix diff as new code against the original guarantee, hunting for failure modes the fix created; require an injection test for each new path the fix adds, not only for the paths it repairs.
+- Why: A fix changes the state space; the most likely new blocker sits inside the mechanism added to close the old one, and a findings checklist cannot see it.

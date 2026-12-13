@@ -105,6 +105,9 @@ lessons:
   - id: iw-035
     added: 2026-12-10
     status: active
+  - id: iw-036
+    added: 2026-12-14
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -356,3 +359,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Using real credentials or live endpoints in tests, fixtures, or logs, so secret material lands in the repo or the test output.
 - Do instead: Test with synthetic credentials against loopback stubs only, never dial out to a live endpoint, and search the change for the real secret material before submitting — treat any hit as a blocker.
 - Why: Synthetic data keeps secrets out of the repo, logs, and history entirely, and the search is the check that the rule was actually followed rather than merely intended.
+
+## [iw-036] Retried undo of a delete must treat already-absent as success
+
+- Trigger: Cleanup/undo steps are retained and retried after a failure (pending-cleanup sets, teardown retries).
+- Pattern: Retrying a delete-style undo verbatim, so when the residue disappeared by another route (kernel teardown on close, a later flush superseding an earlier delete, an ambiguous timeout where the delete actually applied, manual cleanup) every retry fails with not-found and the pending set is permanently poisoned.
+- Do instead: Make undo idempotent: classify the already-absent outcome as success per command family with conservative, documented signatures gated on the exact undo shape, and prune steps whose residue a stronger mechanism guarantees gone. Keep a negative test proving genuine errors still stay pending.
+- Why: Delete-of-absent-is-an-error is the default for system tools; a retry loop that cannot recognize "already gone" wedges the feature until restart while reporting a hazard that no longer exists.

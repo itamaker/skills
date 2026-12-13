@@ -45,6 +45,9 @@ lessons:
   - id: dw-015
     added: 2026-12-13
     status: active
+  - id: dw-016
+    added: 2026-12-14
+    status: active
 ---
 
 # Deliver-worker lessons
@@ -156,3 +159,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Treating the release as done without looking at the working tree, while the build tool has rewritten module or lock files (for example recording new transitive dependencies) and left them uncommitted.
 - Do instead: Run a status check immediately after packaging; if build tools modified tracked files, review the diff and commit the legitimate dependency records so the repository matches what shipped.
 - Why: The shipped artifact was built against the rewritten files; leaving them uncommitted makes the next checkout differ from the release and the next build re-derive or fail on the mismatch.
+
+## [dw-016] A vulnerability scan may need a toolchain upgrade, not just dependency bumps
+
+- Trigger: A vulnerability gate fails and the fix is planned as dependency version bumps.
+- Pattern: Bumping the flagged dependencies and re-running, only to find standard-library findings remain because they are pinned to the compiler/toolchain version, not to any module.
+- Do instead: Read the full finding list before planning: separate module findings (fixed by bumps) from standard-library findings (fixed only by upgrading the toolchain), and schedule both; verify the new toolchain artifact against the publisher's checksum before installing it.
+- Why: The scan reports one list but two different owners; fixing only the module half leaves the gate red at ship time, when the toolchain upgrade is least convenient.
