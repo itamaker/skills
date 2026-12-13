@@ -27,6 +27,9 @@ lessons:
   - id: ca-009
     added: 2026-12-14
     status: active
+  - id: ca-010
+    added: 2026-12-14
+    status: active
 ---
 
 # Code-advisor lessons
@@ -96,3 +99,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Verifying only that the named findings are addressed, while the fix itself introduces a new defect in the same guarantee it was repairing (for example a retry mechanism whose retries can never succeed).
 - Do instead: Review the fix diff as new code against the original guarantee, hunting for failure modes the fix created; require an injection test for each new path the fix adds, not only for the paths it repairs.
 - Why: A fix changes the state space; the most likely new blocker sits inside the mechanism added to close the old one, and a findings checklist cannot see it.
+
+## [ca-010] When exposure widens, fail closed on guessable credentials, not only empty ones
+
+- Trigger: A feature widens a service's network exposure (new listener, remote access, sharing) behind an existing credential check.
+- Pattern: The fail-closed guard rejects only the empty/missing credential, while a default, derived, or guessable credential (for example a key that defaults to the bind address itself) passes — harmless on loopback, a full compromise on the wider surface.
+- Do instead: Enumerate every credential value the existing configuration can produce, including defaults and derivations, and fail closed on any that an attacker on the new surface can guess; keep the narrower surface's behavior unchanged.
+- Why: Exposure changes the threat model for values that were previously safe by locality; the guard must be re-derived for the new surface, not inherited from the old one.

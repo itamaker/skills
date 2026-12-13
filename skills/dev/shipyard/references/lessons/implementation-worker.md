@@ -108,6 +108,9 @@ lessons:
   - id: iw-036
     added: 2026-12-14
     status: active
+  - id: iw-037
+    added: 2026-12-14
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -366,3 +369,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Retrying a delete-style undo verbatim, so when the residue disappeared by another route (kernel teardown on close, a later flush superseding an earlier delete, an ambiguous timeout where the delete actually applied, manual cleanup) every retry fails with not-found and the pending set is permanently poisoned.
 - Do instead: Make undo idempotent: classify the already-absent outcome as success per command family with conservative, documented signatures gated on the exact undo shape, and prune steps whose residue a stronger mechanism guarantees gone. Keep a negative test proving genuine errors still stay pending.
 - Why: Delete-of-absent-is-an-error is the default for system tools; a retry loop that cannot recognize "already gone" wedges the feature until restart while reporting a hazard that no longer exists.
+
+## [iw-037] Status "active" must check liveness state, not just presence of addresses
+
+- Trigger: Reporting whether a subsystem (tunnel, session, listener) is actually serving.
+- Pattern: Treating the presence of cached identifiers (addresses, ids, handles) as proof of activity, while the underlying backend has since logged out, expired, or died — status claims active for something unreachable.
+- Do instead: Check the backend's own state field at the point of use and in status reporting, including on reuse paths that skip the creation-time check; on non-live state, tear down and report the error loudly.
+- Why: Identifiers outlive the sessions that created them; only the backend state distinguishes "was once up" from "is up", and a false active claim defeats the operator's ability to notice the outage.
