@@ -36,6 +36,9 @@ lessons:
   - id: pm-012
     added: 2026-12-13
     status: active
+  - id: pm-013
+    added: 2026-12-14
+    status: active
 ---
 
 # Project-manager lessons
@@ -126,3 +129,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Keeping the verified facts and the remaining steps only in the conversation, so if the coordinator dies mid-step a successor must redo finished verification or guess what was already established.
 - Do instead: Before the step, write to disk the exact remaining steps in order, the verified facts with their evidence (log paths, exit codes, exact file sets and counts), and any drafted artifacts; a successor resumes from that note and re-verifies only what the note does not establish.
 - Why: Coordinators and sessions die mid-round; persisted state is what makes pickup cheap and safe instead of a re-run of the whole round.
+
+## [pm-013] Experience/optimization rounds: measure first, land safe wins, prototype the rest
+
+- Trigger: A round scoped as "page experience and optimization" or similar open-ended quality work.
+- Pattern: Jumping straight to changes from impressions, mixing safe fixes with structural/visual redesign in the same lanes, so review cannot tell measured wins from taste and the user is presented with landed redesigns they never approved.
+- Do instead: Audit first with measurements (payload sizes, request counts per round, contrast ratios, screenshots) and rank findings; land only the safe, measurable wins as reviewed lanes; put bigger visual/layout changes in a standalone prototype with explicit decision items (each including a keep-current option) for user review before they enter the product.
+- Why: Measurements make the audit falsifiable and the wins provable; the prototype split keeps reversible fixes shipping while irreversible taste decisions stay with the user.

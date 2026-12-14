@@ -111,6 +111,9 @@ lessons:
   - id: iw-037
     added: 2026-12-14
     status: active
+  - id: iw-038
+    added: 2026-12-14
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -376,3 +379,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Treating the presence of cached identifiers (addresses, ids, handles) as proof of activity, while the underlying backend has since logged out, expired, or died — status claims active for something unreachable.
 - Do instead: Check the backend's own state field at the point of use and in status reporting, including on reuse paths that skip the creation-time check; on non-live state, tear down and report the error loudly.
 - Why: Identifiers outlive the sessions that created them; only the backend state distinguishes "was once up" from "is up", and a false active claim defeats the operator's ability to notice the outage.
+
+## [iw-038] At merge time, sibling-lane harness stubs lag the merged code — update stubs, keep assertions
+
+- Trigger: Two parallel lanes touch the same file and their differential harnesses are re-run on main after merging.
+- Pattern: A harness that extracts real code segments or stubs the module environment fails on merged main with missing-symbol or changed-semantics errors, and the failure is misread as a product regression — or the assertions are weakened until it passes.
+- Do instead: Treat stub/environment gaps as harness maintenance: add the sibling lane's new symbols to the stub context and update expectations to the merged semantics, without weakening what the assertions prove; re-run every lane's harness on the merged tree, not just the last-merged lane's. Also make the harness exit explicitly when the merged code starts timers that would keep the process alive.
+- Why: Each harness was written against its own lane's tree; the merged tree is a third state neither harness saw, and only re-running all of them there proves the combination.
