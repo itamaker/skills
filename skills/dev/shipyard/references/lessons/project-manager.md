@@ -39,6 +39,9 @@ lessons:
   - id: pm-013
     added: 2026-12-14
     status: active
+  - id: pm-014
+    added: 2026-12-16
+    status: active
 ---
 
 # Project-manager lessons
@@ -136,3 +139,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Jumping straight to changes from impressions, mixing safe fixes with structural/visual redesign in the same lanes, so review cannot tell measured wins from taste and the user is presented with landed redesigns they never approved.
 - Do instead: Audit first with measurements (payload sizes, request counts per round, contrast ratios, screenshots) and rank findings; land only the safe, measurable wins as reviewed lanes; put bigger visual/layout changes in a standalone prototype with explicit decision items (each including a keep-current option) for user review before they enter the product.
 - Why: Measurements make the audit falsifiable and the wins provable; the prototype split keeps reversible fixes shipping while irreversible taste decisions stay with the user.
+
+## [pm-014] Approved prototype decisions need an explicit mapping onto the real UI before implementation
+
+- Trigger: The user approves a combination of options from a prototype built with synthetic content (placeholder labels, invented button sets, simplified layouts).
+- Pattern: The ticket repeats the prototype's wording literally, but the real screen has different elements — the named button or label does not exist — so the worker silently invents the correspondence and the interpretation never reaches the user.
+- Do instead: In the ticket, state the decision's principle and the coordinator's explicit mapping onto the real elements (which real control plays which prototype role), require the worker and advisor to flag the mapping in their reports, and relay it in the ship report as an interpretation, not a literal port.
+- Why: Synthetic prototypes decide principles, not element identity; an unrecorded mapping is an unreviewed product decision hiding inside an approved one.

@@ -114,6 +114,9 @@ lessons:
   - id: iw-038
     added: 2026-12-14
     status: active
+  - id: iw-039
+    added: 2026-12-16
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -386,3 +389,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: A harness that extracts real code segments or stubs the module environment fails on merged main with missing-symbol or changed-semantics errors, and the failure is misread as a product regression — or the assertions are weakened until it passes.
 - Do instead: Treat stub/environment gaps as harness maintenance: add the sibling lane's new symbols to the stub context and update expectations to the merged semantics, without weakening what the assertions prove; re-run every lane's harness on the merged tree, not just the last-merged lane's. Also make the harness exit explicitly when the merged code starts timers that would keep the process alive.
 - Why: Each harness was written against its own lane's tree; the merged tree is a third state neither harness saw, and only re-running all of them there proves the combination.
+
+## [iw-039] Moving controls into a scroll container can clip focus rings — budget ring extent as padding
+
+- Trigger: Restructuring navigation or layout so interactive elements move into (or a wrapper becomes) an overflow scroll container, especially at narrow breakpoints.
+- Pattern: The moved elements render correctly and pass structural checks, but the keyboard focus ring (outline width + outline offset beyond the element box) is clipped by the scroll container's padding box on the sides where the wrapper has no padding — an accessibility regression invisible in screenshots and DOM assertions.
+- Do instead: When creating or repurposing a scroll container, give it padding at least equal to the focus ring's total extent (outline + offset) on every side, and add a harness assertion for that clearance plus a no-display-none reachability check for the moved control at every breakpoint.
+- Why: Overflow clipping applies to outlines, not just content; the previous container's incidental padding often masked this, and the regression only shows for keyboard users at the affected breakpoint.
