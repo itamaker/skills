@@ -74,9 +74,9 @@ class PersonaSettingsTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), original)
 
     def test_preview_mutations_create_no_files(self):
-        self.call('--persona', 'chief-of-staff:project-manager', '--preview')
-        self.call('--persona-reset', 'chief-of-staff', '--preview')
-        result = self.call('--persona-create', 'custom-chief', '--name', 'Morgan', '--traits', 'Calm', '--preview')
+        self.call('--persona', 'chief-of-staff:project-manager', '--dry-run')
+        self.call('--persona-reset', 'chief-of-staff', '--dry-run')
+        result = self.call('--persona-create', 'custom-chief', '--name', 'Morgan', '--traits', 'Calm', '--dry-run')
         self.assertFalse(result['applied'])
         self.assertFalse(self.settings.parent.exists())
 
@@ -90,7 +90,7 @@ class PersonaSettingsTests(unittest.TestCase):
             ['--persona-create', '../escape', '--name', 'Name', '--traits', 'Traits'],
             ['--persona-create', 'valid', '--name', 'Name'],
             ['--persona-create', 'valid', '--name', 'Name\nID: other', '--traits', 'Traits'],
-            ['--personas', '--preview'],
+            ['--personas', '--dry-run'],
             ['--personas', '--implement', 'sonnet:medium'],
             ['--personas', '--task'],
             ['--personas', '--name', 'unused'],

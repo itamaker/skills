@@ -32,21 +32,26 @@ class OperationDryRunTests(unittest.TestCase):
     def test_install_bridge_previews_without_writing_any_assets(self):
         before = set(self.home.rglob('*'))
         result = self.run_cli('shipyard.py', '--input-json', payload={
-            'arguments': '--install --dry-run', 'client': 'codex',
+            'arguments': '--preview-role-setup', 'client': 'codex',
         })
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout)
         self.assertEqual(report['mode'], 'install_dry_run')
         self.assertEqual(report['client'], 'codex')
         self.assertTrue(any('Would install' in row for row in report['changes']))
+        explicit = self.run_cli('shipyard.py', '--input-json', payload={
+            'arguments': '--preview-role-setup --dry-run', 'client': 'codex',
+        })
+        self.assertEqual(json.loads(explicit.stdout), report)
+        flags = self.run_cli('shipyard.py', '--help').stdout
+        self.assertIn('--preview-role-setup', flags)
+        self.assertNotIn('--install', flags)
         self.assertEqual(set(self.home.rglob('*')), before)
 
-    def test_cleanup_dry_run_requires_release_and_matching_checkout(self):
-        for extra, expected in (([], '--released is required'), (['--released'], 'git remote get-url')):
-            result = self.run_cli('shipyard.py', '--cleanup', '--repo', 'owner/repo', '--pr', '123',
-                                  '--dry-run', *extra)
-            self.assertEqual(result.returncode, 1)
-            self.assertIn(expected, result.stderr)
+    def test_cleanup_preview_requires_a_matching_checkout(self):
+        result = self.run_cli('shipyard.py', '--cleanup', '--pr', '123')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('git remote get-url', result.stderr)
         self.assertFalse((self.home / '.git').exists())
 
     def test_cleanup_bridge_passes_host_root_and_never_applies(self):
@@ -58,23 +63,25 @@ class OperationDryRunTests(unittest.TestCase):
             self.assertEqual(argv, ['git', 'worktree', 'list', '--porcelain'])
             return 'worktree list'
         def cleanup(repo, pr, *, remote, released, apply, execute):
-            self.assertEqual((repo, pr, remote), ('owner/repo', 123, 'origin'))
-            self.assertTrue(released)
+            self.assertEqual((repo, pr, remote), (None, 123, 'origin'))
+            self.assertFalse(released)
             self.assertFalse(apply)
             self.assertEqual(execute(['git', 'worktree', 'list', '--porcelain']), 'worktree list')
             return 'Dry run: delete local ticket'
         bundle = {'run': run, 'cleanup': cleanup, 'CleanupError': ValueError}
         with patch.object(entry.runpy, 'run_path', return_value=bundle):
             result = entry.handle(['--input-json'], input_text=json.dumps({
-                'arguments': '--cleanup --repo owner/repo --pr 123 --released --dry-run',
+                'arguments': '--cleanup --pr 123',
                 'project': str(self.home),
             }))
         self.assertEqual(result['mode'], 'cleanup_dry_run')
         self.assertTrue(result['dry_run'])
+        self.assertFalse(result['release_confirmed'])
 
-    def test_preview_entrypoints_reject_write_flags(self):
-        for args in (('--install',), ('--cleanup', '--repo', 'owner/repo', '--pr', '1'),
-                     ('--install', '--dry-run', '--apply'), ('--dry-run', '--repo', 'owner/repo')):
+    def test_preview_entrypoints_reject_write_or_incompatible_flags(self):
+        for args in (('--cleanup',), ('--preview-role-setup', '--pr', '1'),
+                     ('--preview-role-setup', '--dry-run', '--apply'),
+                     ('--install',), ('--preview',), ('--mcp', 'on', '--preview'), ('--dry-run', '--repo', 'owner/repo')):
             self.assertNotEqual(self.run_cli('shipyard.py', *args).returncode, 0)
         for script, extra in (('install_clients.py', ()),
                               ('cleanup_merged.py', ('--repo', 'owner/repo', '--pr', '1'))):

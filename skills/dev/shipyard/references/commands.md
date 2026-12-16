@@ -44,17 +44,17 @@ Saving configuration does not enable every stage or create agents. CI tests and 
 
 ```text
 /shipyard --dry-run
-/shipyard --cleanup --repo owner/repo --pr 123 --released --dry-run
-/shipyard --install --clients codex --dry-run
+/shipyard --cleanup --pr 123
+/shipyard --preview-role-setup
 ```
 
-The same flags follow `$shipyard` in Codex. These forms are read-only and never proceed to the actual operation.
+The same flags follow `$shipyard` in Codex. These forms are read-only and never proceed to the actual operation. Adding `--dry-run` to `--cleanup` or `--preview-role-setup` is accepted but optional.
 
 - `--dry-run` alone previews delivering the working tree and commits ahead of the local upstream or default ref. Its lane is tentative. It reports sensitive paths and blockers, checks whose manifest scope matches the changes, and when a push or Draft PR would be considered. Suggested checks have a source and a `not_run` status; they are not commands the dry run executes or evidence of a pass. Merge and deploy authorization is not inferred.
-- `--cleanup --dry-run` checks the exact, released PR branch against GitHub and local/remote refs. Report a failed guard as a blocker; do not claim `--released` until the coordinator has confirmed the branch is unclaimed. No refs or worktrees are changed.
-- `--install --dry-run` shows native role assets that would be installed, retained, or retired, with no writes. It defaults to the host client; `--clients` can select a different client or both. An optional `--tier` previews a next-session preset.
+- `--cleanup --pr NUMBER` checks the exact merged PR branch against GitHub and local/remote refs. Fetch and push URLs must both identify the same GitHub repository. `--repo` can explicitly confirm the target, and `--remote` overrides `origin`. The preview can run before workers are released; it reports that deletion is still blocked unless release is confirmed. Do not pass `--released` until the coordinator has confirmed the branch is unclaimed.
+- `--preview-role-setup` previews optional native role setup for the active client. It does not initialize a project or install anything. Add `--clients` or `--tier` only to change the target client or review a next-session preset.
 
-The standalone cleanup and installation helpers also accept `--dry-run`, and remain read-only by default. Their existing write flag cannot be combined with `--dry-run`.
+The standalone cleanup and installation helpers also accept `--dry-run`, and remain read-only by default. Their existing write flag cannot be combined with `--dry-run`. Actual cleanup still requires explicit `--repo` and `--released`.
 
 ## Initialize a project
 
@@ -83,7 +83,7 @@ Assignments explicitly save the selected stage/agent pairs in the current author
 /shipyard --reset implement
 ```
 
-`--dry-run` validates without writing. Older settings commands still accept `--preview` as a compatibility alias. `--config` is read-only and shows all nine targets with requested preferences and sources; automatic values are not presented as a fixed future model. `--reset implement,verify` removes those stage overrides; `--reset all` removes all nine registered targets at the selected scope. Generic defaults, generic role settings, other clients, and native client files remain unchanged. Reset can reveal a lower-layer pin; it is different from assigning `auto`.
+`--dry-run` validates without writing. `--config` is read-only and shows all nine targets with requested preferences and sources; automatic values are not presented as a fixed future model. `--reset implement,verify` removes those stage overrides; `--reset all` removes all nine registered targets at the selected scope. Generic defaults, generic role settings, other clients, and native client files remain unchanged. Reset can reveal a lower-layer pin; it is different from assigning `auto`.
 
 Optional controls are separate from everyday assignments:
 
@@ -102,7 +102,7 @@ The skill host supplies the active client and established authorized project. It
 
 1. Put a JSON object into a temporary file using a structured Write/apply-patch tool: `arguments` is the literal tail after the skill name, `client` is `codex` or `claude`, and `project` is the established authorized root. Optional controlled fields are `user_config`, `trust_project`, and `no_project_settings`.
 2. Run the fixed helper path with `--input-json`, redirecting stdin from that generated temporary path. No user argument text belongs in the shell command itself.
-3. Interpret the result's mode. `ship` is the read-only report for a bare invocation; follow [ship the current changes](delivery.md#ship-the-current-changes); `natural` follows the natural-language configuration/delivery path. `settings`/`config` report the helper result. `task_override_intent`/`next_override_intent` update only the coordinator task record when `record=true`; status intents query that record without consumption.
+3. Interpret the result's mode. For `ship_dry_run`, `cleanup_dry_run`, or `install_dry_run`, show the report and stop. `ship` is the read-only report for a bare invocation; follow [ship the current changes](delivery.md#ship-the-current-changes); `natural` follows the natural-language configuration/delivery path. `settings`/`config` report the helper result. `task_override_intent`/`next_override_intent` update only the coordinator task record when `record=true`; status intents query that record without consumption.
 
 The JSON bridge rejects duplicate/unknown keys and embedded host-context flags. Tokenization uses `shlex` without shell evaluation. A direct backend call can use literal argv and private `--client`, `--project`, and `--user-config` options; these context options are not the daily skill interface. Outside Git, a project write needs an explicit authorized project path; it never falls back to a personal save.
 

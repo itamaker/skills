@@ -125,7 +125,7 @@ class McpCommandTests(McpSettingsTests):
         self.assertEqual((round_only['mode'], round_only['mcp'], round_only['capabilities']),
                          ('mcp_round_intent', 'on', ['browser']))
         self.assertFalse(self.project_file.exists())
-        preview = self.call('--mcp', 'on', '--save', 'project', '--preview')
+        preview = self.call('--mcp', 'on', '--save', 'project', '--dry-run')
         self.assertFalse(preview['applied'])
         self.assertFalse(self.project_file.exists())
         saved = self.call('--mcp', 'on', '--save', 'project')
@@ -140,7 +140,7 @@ class McpCommandTests(McpSettingsTests):
     def test_invalid_combinations_are_rejected(self):
         for arguments in (['--mcp', 'off', '--capabilities', 'browser'],
                           ['--mcp', 'status', '--save', 'project'],
-                          ['--mcp', 'on', '--preview'],
+                          ['--mcp', 'on', '--dry-run'],
                           ['--mcp', 'maybe'],
                           ['--mcp', 'on', '--implement', 'sonnet:medium']):
             with self.subTest(arguments=arguments), self.assertRaises(ValueError):

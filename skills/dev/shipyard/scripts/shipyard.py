@@ -28,7 +28,7 @@ class Parser(argparse.ArgumentParser):
 class Once(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
         seen = getattr(namespace, '_seen_options', set())
-        if option_string in seen or (self.dest == 'preview' and getattr(namespace, 'preview', False)):
+        if option_string in seen:
             raise CommandError(f'Duplicate option: {option_string}')
         seen.add(option_string)
         namespace._seen_options = seen
@@ -66,10 +66,10 @@ def parser():
     operations = result.add_argument_group('Advanced: maintenance previews')
     mode = operations.add_mutually_exclusive_group()
     mode.add_argument('--cleanup', action=Once, nargs=0, default=False,
-                      help='With --dry-run, check a merged PR branch')
-    mode.add_argument('--install', action=Once, nargs=0, default=False,
-                      help='With --dry-run, inspect native client setup')
-    operations.add_argument('--repo', action=Once, metavar='OWNER/REPO', help='Repository to check for cleanup')
+                      help='Preview cleanup of a merged PR branch; requires --pr')
+    mode.add_argument('--preview-role-setup', action=Once, nargs=0, default=False,
+                      help='Preview optional native role setup; installs nothing')
+    operations.add_argument('--repo', action=Once, metavar='OWNER/REPO', help='Confirm the repository inferred from the cleanup remote')
     operations.add_argument('--pr', action=Once, type=int, help='Merged pull request to check for cleanup')
     operations.add_argument('--remote', action=Once, default='origin', help='Cleanup remote (default: origin)')
     operations.add_argument('--released', action=Once, nargs=0, default=False,
@@ -91,8 +91,7 @@ def parser():
     roles.add_argument('--mcp', action=Once, metavar='on|off|status',
                        help='Show or change optional MCP guidance (off by default)')
 
-    # Preserve the older settings alias and host-only fields without promoting them in help.
-    result.add_argument('--preview', action=Once, nargs=0, default=False, help=argparse.SUPPRESS)
+    # Host context is supplied by the bridge, not user-facing flags.
     result.add_argument('--client', choices=('codex', 'claude'), action=Once, help=argparse.SUPPRESS)
     result.add_argument('--project', type=Path, action=Once, help=argparse.SUPPRESS)
     result.add_argument('--user-config', type=Path, action=Once, help=argparse.SUPPRESS)
@@ -163,13 +162,11 @@ def ship(path, *, dry_run=False):
 
 
 def operation_preview(args, cwd, options, host_only):
-    if not args.preview or '--preview' in options:
-        raise CommandError('--cleanup and --install require the explicit --dry-run flag')
     path = args.project or cwd or Path.cwd()
     if args.cleanup:
         allowed = {'--cleanup', '--dry-run', '--repo', '--pr', '--remote', '--released'}
-        if options - (host_only | allowed) or not args.repo or args.pr is None:
-            raise CommandError('--cleanup --dry-run requires --repo OWNER/REPO and --pr NUMBER')
+        if options - (host_only | allowed) or args.pr is None:
+            raise CommandError('--cleanup requires --pr NUMBER; --repo is optional for preview')
         module = runpy.run_path(str(Path(__file__).with_name('cleanup_merged.py')))
         try:
             result = module['cleanup'](
@@ -178,9 +175,10 @@ def operation_preview(args, cwd, options, host_only):
             )
         except (module['CleanupError'], KeyError, AttributeError) as exc:
             raise CommandError(str(exc)) from exc
-        return {'mode': 'cleanup_dry_run', 'dry_run': True, 'result': result}
-    if options - (host_only | {'--install', '--dry-run', '--clients', '--tier'}):
-        raise CommandError('--install --dry-run accepts only --clients and --tier')
+        return {'mode': 'cleanup_dry_run', 'dry_run': True,
+                'release_confirmed': args.released, 'result': result}
+    if options - (host_only | {'--preview-role-setup', '--dry-run', '--clients', '--tier'}):
+        raise CommandError('--preview-role-setup accepts only --clients, --tier, and --dry-run')
     module = runpy.run_path(str(Path(__file__).with_name('install_clients.py')))
     client = args.clients or args.client or 'both'
     try:
@@ -244,7 +242,6 @@ def mcp(argv, cwd=None, module=None):
                          help='Persist the switch instead of applying it to this round only')
     command.add_argument('--dry-run', dest='preview', nargs=0, default=False, action=Once,
                          help='Validate a save without writing')
-    command.add_argument('--preview', action=Once, nargs=0, default=False, help=argparse.SUPPRESS)
     for key in sorted(CONTEXT):
         flag = f'--{key.replace("_", "-")}'
         if key in ('trust_project', 'no_project_settings'):
@@ -330,10 +327,10 @@ def handle(argv, *, backend=None, cwd=None, input_text=None):
     public_options = options - host_only
     if public_options == {'--dry-run'}:
         return ship(args.project or cwd, dry_run=True)
-    if args.cleanup or args.install:
+    if args.cleanup or args.preview_role_setup:
         return operation_preview(args, cwd, options, host_only)
     if public_options & {'--repo', '--pr', '--remote', '--released', '--clients', '--tier'}:
-        raise CommandError('Operation options require --cleanup or --install')
+        raise CommandError('Operation options require --cleanup or --preview-role-setup')
     if args.init:
         allowed = {'--init', '--dry-run', '--client', '--project', '--trust-project'}
         if args._seen_options - allowed:

@@ -97,6 +97,24 @@ class CleanupTests(unittest.TestCase):
         self.assertIn('Dry run', self.clean())
         self.assert_preserved()
 
+    def test_preview_can_infer_repo_before_coordinator_release(self):
+        out = cleanup_merged.cleanup(None, 12, execute=self.execute)
+        self.assertIn('deletion remains blocked', out)
+        self.assertTrue(any(c[-1] == 'repos/owner/repo/pulls/12' for c in self.calls))
+        self.assert_preserved()
+
+    def test_inference_rejects_different_fetch_and_push_repositories(self):
+        self.push_url = 'https://github.com/owner/different.git'
+        with self.assertRaisesRegex(cleanup_merged.CleanupError, 'must match'):
+            cleanup_merged.cleanup(None, 12, execute=self.execute)
+        self.assertFalse(any(c[0] == 'gh' for c in self.calls))
+        self.assert_preserved()
+
+    def test_actual_deletion_needs_explicit_repo(self):
+        with self.assertRaisesRegex(cleanup_merged.CleanupError, '--repo is required'):
+            cleanup_merged.cleanup(None, 12, released=True, apply=True, execute=self.execute)
+        self.assert_preserved()
+
     def test_requires_coordinator_release(self):
         with self.assertRaisesRegex(cleanup_merged.CleanupError, 'released'):
             cleanup_merged.cleanup('owner/repo', 12, apply=True, execute=self.execute)

@@ -41,8 +41,8 @@ Shipyard does not infer permission to merge, deploy, or delete from a model or r
 | :--- | :--- |
 | Inspect active model settings | `/shipyard --config` |
 | See the current run | `/shipyard web` for a local view or a static cloud snapshot |
-| Preview native client setup | `/shipyard --install --dry-run` with the active client |
-| Preview cleanup for a released, merged branch | [Branch cleanup](references/delivery.md#automatic-post-merge-cleanup) |
+| Preview optional client roles | `/shipyard --preview-role-setup` for the active client; separate from project init |
+| Preview cleanup for a merged branch | `/shipyard --cleanup --pr 123` |
 | Change a model, role profile, or MCP setting | [Command reference](references/commands.md) |
 
 Per-stage models, personal profiles, and MCP are optional. The defaults work without configuring them. Profiles affect working style, not permissions, review requirements, or acceptance criteria.
