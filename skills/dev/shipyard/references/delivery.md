@@ -8,17 +8,17 @@ Merge only within the user's authorization after coordinator acceptance and the 
 
 ## Ship the current changes
 
-A bare `/shipyard` (or `$shipyard`, nothing after it) ships what is already in the working tree. Pass empty `arguments` through the [command bridge](commands.md#safe-host-bridge), or run `python3 /path/to/shipyard/scripts/shipyard.py` from the repository. The helper only reads Git: it returns the repository, branch, default branch, upstream, commits ahead, each changed or untracked path, and two path hints, `sensitive_paths` (names like `.env` or `*.pem`) and `high_risk_paths` (migrations, auth, payments, workflows).
+A bare `/shipyard` (or `$shipyard`, nothing after it) ships what is already in the working tree. Pass empty `arguments` through the [command bridge](commands.md#safe-host-bridge), or run `python3 /path/to/shipyard/scripts/shipyard.py` from the repository. The helper is read-only in both modes. It reports the comparison ref and its resolved revision, current HEAD, working-tree paths, net committed paths, paths touched anywhere in the unpushed commit range, and blockers. `null` for the committed scope means it could not be determined, not that it is empty.
 
-1. If `nothing_to_ship` is true, say there is nothing to ship and stop.
-2. Read the whole diff, staged, unstaged and untracked. Leave out credentials, private data, build output and anything that looks unrelated; when a sensitive path or a secret in the content would go out, stop and ask. When the changes are several unrelated pieces, ship them as separate branches and PRs, or ask once which belong together.
+1. If `nothing_to_ship` is true, say there is nothing to ship and stop. If the plan has blockers, do not publish. Resolve them and refresh the plan before taking a delivery action.
+2. Read the whole diff, staged, unstaged and untracked, and review the unpushed commit history that would travel with the branch. Leave out credentials, private data, build output and anything that looks unrelated; when a sensitive path or a secret in the content would go out, stop and ask. When the changes are several unrelated pieces, ship them as separate branches and PRs, or ask once which belong together.
 3. Put the change in a lane by its content, not only by the path hints, and run that lane's gates: related checks, then the reviews the lane names. A failing check is fixed or reported, never skipped.
 4. On the default branch or a detached head, create a task branch named for the change. Commit with a message that says what changed, push the branch without force, and open a Draft PR (or update the branch's open PR) with the change, the lane and the checks run.
 5. Continue under the [standing delivery policy](#standing-delivery-policy): mark the PR ready, merge, deploy and [confirm](#deploy-and-confirm) only where the policy covers that target. Where no policy is recorded, stop at the PR and ask once.
 
 The bare command never authorizes production, secrets, account or billing changes, spending, migrations on shared data or deleting data; those still need the user's yes. Report the branch, PR, checks and what was merged or deployed.
 
-Use `/shipyard --dry-run` to see the candidate scope, lane, source-backed checks, and publishing conditions without running anything. This plans from local Git evidence; an unknown comparison base is a blocker, not proof that the repository is clean.
+Use `/shipyard --dry-run` to see the same scope, lane, checks, and blockers as bare `/shipyard`, then stop without executing the plan. Both use local Git evidence. A missing comparison base blocks delivery, and unpushed commits with no net file changes still require review. Before publishing, refresh the plan if the working tree, HEAD or comparison ref changed.
 
 ## Standing delivery policy
 

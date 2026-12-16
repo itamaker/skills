@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only report of what a bare /shipyard would ship from the current repository."""
+"""Build the shared, read-only plan for bare /shipyard and its dry run."""
 
 import fnmatch
 import os
@@ -25,7 +25,7 @@ class ShipError(ValueError):
 def git(root, *arguments):
     environment = dict(os.environ, GIT_OPTIONAL_LOCKS='0', LC_ALL='C')
     result = subprocess.run(['git', '-C', str(root), *arguments], capture_output=True,
-                            text=True, env=environment)
+                            text=True, env=environment, timeout=15)
     if result.returncode:
         return None
     return result.stdout
@@ -80,31 +80,26 @@ def inspect(path=None, *, dry_run=False):
     upstream = git(root, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}')
     upstream = upstream.strip() if upstream else None
     baseline = upstream or (f'origin/{default}' if default else None)
-    ahead = count(root, f'{baseline}..HEAD') if baseline else None
+    head_result = git(root, 'rev-parse', '--verify', 'HEAD^{commit}')
+    base_result = git(root, 'rev-parse', '--verify', f'{baseline}^{{commit}}') if baseline else None
+    head = head_result.strip() if head_result else None
+    base = base_result.strip() if base_result else None
+    ahead = count(root, f'{base}..{head}') if base and head else None
     entries = changes(root)
-    paths = [item['path'] for item in entries] + [item['from'] for item in entries if 'from' in item]
     on_default = branch == default if default else branch in DEFAULT_NAMES
-    nothing = not entries and not ahead
-    report = {
-        'mode': 'ship',
+    return plan(root, {
         'repository': str(root),
         'branch': branch,
         'detached': branch == 'HEAD',
         'default_branch': default,
-        'on_default_branch': on_default,
         'upstream': upstream,
+        'comparison_ref': baseline,
+        'head_revision': head,
+        'base_revision': base,
         'commits_ahead': ahead,
         'changes': entries,
-        'nothing_to_ship': nothing,
-        'sensitive_paths': sorted({path for path in paths if sensitive(path)}),
-        'high_risk_paths': sorted({path for path in paths if risky(path)}),
-        'note': ('Nothing to ship: the working tree is clean and no local commits are ahead.' if nothing else
-                 'Read-only report. Follow delivery.md#ship-the-current-changes; path hints do not replace '
-                 'reading the diff.'),
-    }
-
-
-    return plan(root, report, baseline) if dry_run else report
+        'on_default_branch': on_default,
+    }, dry_run=dry_run)
 
 
 def scoped_checks(root, paths):
@@ -120,43 +115,55 @@ def scoped_checks(root, paths):
     return selected
 
 
-def plan(root, report, baseline):
+def names(output):
+    return None if output is None else sorted(set(output.split('\0')) - {''})
+
+
+def plan(root, report, *, dry_run):
     ahead = report['commits_ahead']
-    committed = [] if ahead == 0 else None
-    if baseline and ahead:
-        base = git(root, 'merge-base', baseline, 'HEAD')
-        if base:
-            output = git(root, 'diff', '--no-ext-diff', '--no-textconv', '--no-renames',
-                         '--name-only', '-z', base.strip(), 'HEAD', '--')
-            if output is not None:
-                committed = sorted(set(output.split('\0')) - {''})
-    paths = sorted({path for entry in report['changes']
-                    for path in (entry['path'], entry.get('from')) if path} | set(committed or ()))
-    sensitive_paths = [path for path in paths if sensitive(path)]
-    high_risk_paths = [path for path in paths if risky(path)]
+    committed = history = [] if ahead == 0 else None
+    if ahead:
+        base, head = report['base_revision'], report['head_revision']
+        common = git(root, 'merge-base', base, head)
+        if common:
+            committed = names(git(root, 'diff', '--no-ext-diff', '--no-textconv', '--no-renames',
+                                  '--name-only', '-z', common.strip(), head, '--'))
+            history = names(git(root, 'log', '-m', '--format=', '--no-ext-diff', '--no-textconv',
+                                '--name-only', '--no-renames', '-z', f'{base}..{head}', '--'))
+    tree_paths = sorted({path for entry in report['changes']
+                         for path in (entry['path'], entry.get('from')) if path})
+    final_scope = sorted(set(tree_paths) | set(committed or ()))
+    review_paths = sorted(set(final_scope) | set(history or ()))
+    sensitive_paths = [path for path in review_paths if sensitive(path)]
+    high_risk_paths = [path for path in review_paths if risky(path)]
     if sensitive_paths or high_risk_paths:
         lane = 'high_risk_candidate'
-    elif committed is None:
+    elif committed is None or (ahead and not final_scope):
         lane = 'undetermined'
-    elif not paths:
+    elif not final_scope:
         lane = None
-    elif len(paths) <= 5 and all(PurePosixPath(path).suffix.lower() in ('.md', '.rst') for path in paths):
+    elif len(final_scope) <= 5 and all(PurePosixPath(path).suffix.lower() in ('.md', '.rst')
+                                      for path in final_scope):
         lane = 'fast_candidate'
     else:
         lane = 'standard_candidate'
     blockers = []
-    if committed is None:
-        blockers.append('No comparable local upstream or default ref; committed changes are unknown.')
+    if committed is None or history is None:
+        blockers.append('A complete local comparison is unavailable; committed changes are unknown.')
+    if ahead and committed == [] and not tree_paths:
+        blockers.append('Unpushed commits have no net file changes; review their history before publishing.')
     if sensitive_paths:
-        blockers.append('Review and exclude sensitive files before publishing.')
+        blockers.append('Review and exclude sensitive files or history before publishing.')
     if any(entry['status'] in UNMERGED for entry in report['changes']):
         blockers.append('Resolve unmerged files before publishing.')
-    known_empty = not paths and committed == []
+    known_empty = not tree_paths and ahead == 0
     return {
-        **report, 'mode': 'ship_dry_run', 'dry_run': True, 'nothing_to_ship': known_empty,
-        'committed_paths': committed, 'paths_to_review': paths,
+        **report, 'mode': 'ship_dry_run' if dry_run else 'ship',
+        'dry_run': dry_run, 'nothing_to_ship': known_empty,
+        'working_tree_paths': tree_paths, 'committed_paths': committed,
+        'commit_history_paths': history, 'paths_to_review': review_paths,
         'sensitive_paths': sensitive_paths, 'high_risk_paths': high_risk_paths,
-        'lane_candidate': lane, 'checks': scoped_checks(root, paths) if paths else [],
+        'lane_candidate': lane, 'checks': scoped_checks(root, final_scope) if final_scope else [],
         'blockers': blockers,
         'publish_plan': {
             'branch': 'not_applicable' if known_empty else (
@@ -165,6 +172,9 @@ def plan(root, report, baseline):
                 'blocked' if blockers else 'conditional_on_review_checks_and_authorization'),
             'merge_and_deploy': 'not_evaluated',
         },
-        'note': ('Read-only plan. Inspect the diff before fixing the lane or scope. '
-                 'Suggested checks are not executed; this command never commits, pushes, opens a PR, merges, or deploys.'),
+        'note': (
+            'Nothing to ship: no working tree changes or unpushed commits.' if known_empty else
+            'Read-only plan. Check blockers, inspect the diff and commit history, and confirm the lane. '
+            'Suggested checks have not run. Stop here if this is a dry run; otherwise follow delivery.md.'
+        ),
     }
