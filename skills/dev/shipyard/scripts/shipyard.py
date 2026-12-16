@@ -36,41 +36,63 @@ class Once(argparse.Action):
 
 
 def parser():
-    result = Parser(description=__doc__, allow_abbrev=False)
+    result = Parser(
+        description='Plan and deliver work with Shipyard. Most tasks need no custom settings.',
+        usage='%(prog)s [--init [--dry-run] | --dry-run | --config | --help | ADVANCED OPTIONS]',
+        epilog='No arguments prepare the plan for a bare Shipyard delivery request. '
+               'Use --dry-run to inspect the plan without delivery.',
+        allow_abbrev=False,
+    )
+    everyday = result.add_argument_group('Everyday commands')
+    everyday.add_argument('--init', action=Once, nargs=0, default=False,
+                          help='Create or refresh the current project profile')
+    everyday.add_argument('--dry-run', dest='preview', action=Once, nargs=0, default=False,
+                          help='Preview delivery when used alone, or preview a supported operation')
+    everyday.add_argument('--config', action=Once, nargs=0, default=False,
+                          help='Show active stage settings and their sources without changing them')
+
+    models = result.add_argument_group('Advanced: models and scope')
     for target, (stage, role) in TARGETS.items():
-        result.add_argument(f'--{target}', action=Once, metavar='MODEL:EFFORT|auto',
-                            help=f'{stage}: {role}')
-    scope = result.add_mutually_exclusive_group()
-    for option, description in [('user', 'Save personal defaults instead of this project'),
-                                ('task', 'Return an override intent for this task; do not save'),
-                                ('next', 'Return a one-shot intent for one matching subagent')]:
+        models.add_argument(f'--{target}', action=Once, metavar='MODEL:EFFORT|auto',
+                            help=f'Model override for {role} ({stage})')
+    scope = models.add_mutually_exclusive_group()
+    for option, description in [('user', 'Target personal defaults instead of this project'),
+                                ('task', 'Return an override for this task without saving'),
+                                ('next', 'Return a one-shot override for the next matching worker')]:
         scope.add_argument(f'--{option}', action=Once, nargs=0, default=False, help=description)
-    result.add_argument('--config', action=Once, nargs=0, default=False, help='Show all nine stage settings without changing them')
-    result.add_argument('--reset', action=Once, metavar='TARGET[,TARGET]|all', help='Remove selected stage overrides and reveal inherited values')
-    result.add_argument('--dry-run', dest='preview', action=Once, nargs=0, default=False, help='Validate without saving or recording an override')
-    operations = result.add_mutually_exclusive_group()
-    operations.add_argument('--cleanup', action=Once, nargs=0, default=False,
-                            help='Use --dry-run to inspect one merged PR branch')
-    operations.add_argument('--install', action=Once, nargs=0, default=False,
-                            help='Use --dry-run to inspect native client setup')
-    result.add_argument('--repo', action=Once, metavar='OWNER/REPO')
-    result.add_argument('--pr', action=Once, type=int)
-    result.add_argument('--remote', action=Once, default='origin')
-    result.add_argument('--released', action=Once, nargs=0, default=False)
-    result.add_argument('--clients', action=Once, choices=('codex', 'claude', 'both', 'muse'))
-    result.add_argument('--tier', action=Once, choices=('inherit', 'economy', 'balanced', 'deep'), default='inherit')
-    result.add_argument('--preview', action=Once, nargs=0, default=False, help=argparse.SUPPRESS)
-    result.add_argument('--init', action=Once, nargs=0, default=False,
-                        help='Read this Git project and create or refresh its project profile; use --dry-run to only show it')
-    personas = result.add_mutually_exclusive_group()
-    personas.add_argument('--personas', action=Once, nargs=0, default=False, help='List personal profiles and active role selections')
-    personas.add_argument('--persona-show', action=Once, metavar='ROLE', help='Read the selected profile for a role')
-    personas.add_argument('--persona', action=Once, metavar='ROLE:ID', help='Save a personal role profile selection shared by both clients')
+    models.add_argument('--reset', action=Once, metavar='TARGET[,TARGET]|all',
+                        help='Remove selected stage overrides')
+
+    operations = result.add_argument_group('Advanced: maintenance previews')
+    mode = operations.add_mutually_exclusive_group()
+    mode.add_argument('--cleanup', action=Once, nargs=0, default=False,
+                      help='With --dry-run, check a merged PR branch')
+    mode.add_argument('--install', action=Once, nargs=0, default=False,
+                      help='With --dry-run, inspect native client setup')
+    operations.add_argument('--repo', action=Once, metavar='OWNER/REPO', help='Repository to check for cleanup')
+    operations.add_argument('--pr', action=Once, type=int, help='Merged pull request to check for cleanup')
+    operations.add_argument('--remote', action=Once, default='origin', help='Cleanup remote (default: origin)')
+    operations.add_argument('--released', action=Once, nargs=0, default=False,
+                            help='Assert that no live task owns the branch')
+    operations.add_argument('--clients', action=Once, choices=('codex', 'claude', 'both', 'muse'),
+                            help='Preview setup for a different client')
+    operations.add_argument('--tier', action=Once, choices=('inherit', 'economy', 'balanced', 'deep'),
+                            default='inherit', help='Preview an optional next-session preset')
+
+    roles = result.add_argument_group('Advanced: role profiles and MCP')
+    personas = roles.add_mutually_exclusive_group()
+    personas.add_argument('--personas', action=Once, nargs=0, default=False, help='List profiles and selections')
+    personas.add_argument('--persona-show', action=Once, metavar='ROLE', help='Read a role profile')
+    personas.add_argument('--persona', action=Once, metavar='ROLE:ID', help='Select a personal role profile')
     personas.add_argument('--persona-create', action=Once, metavar='ID', help='Create a personal Markdown profile')
-    personas.add_argument('--persona-reset', action=Once, metavar='ROLE', help='Restore a role default profile')
-    result.add_argument('--mcp', action=Once, metavar='on|off|status', help='Optional MCP guidance switch (off unless set); add --capabilities, --save project|user')
-    result.add_argument('--name', action=Once, help='Display name for a new profile')
-    result.add_argument('--traits', action=Once, help='Behavioral traits for a new profile')
+    personas.add_argument('--persona-reset', action=Once, metavar='ROLE', help='Restore a role default')
+    roles.add_argument('--name', action=Once, help='Display name for a new profile')
+    roles.add_argument('--traits', action=Once, help='Behavioral traits for a new profile')
+    roles.add_argument('--mcp', action=Once, metavar='on|off|status',
+                       help='Show or change optional MCP guidance (off by default)')
+
+    # Preserve the older settings alias and host-only fields without promoting them in help.
+    result.add_argument('--preview', action=Once, nargs=0, default=False, help=argparse.SUPPRESS)
     result.add_argument('--client', choices=('codex', 'claude'), action=Once, help=argparse.SUPPRESS)
     result.add_argument('--project', type=Path, action=Once, help=argparse.SUPPRESS)
     result.add_argument('--user-config', type=Path, action=Once, help=argparse.SUPPRESS)

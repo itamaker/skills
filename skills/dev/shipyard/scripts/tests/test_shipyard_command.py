@@ -168,6 +168,19 @@ class ShipyardCommandTests(unittest.TestCase):
             self.assertIn(f'--{target}', result['text'])
         self.assertEqual(backend.mock_calls, [])
 
+    def test_help_puts_everyday_commands_before_advanced_options(self):
+        text = command.handle(['--help'])['text']
+        sections = ['Everyday commands:', 'Advanced: models and scope:',
+                    'Advanced: maintenance previews:', 'Advanced: role profiles and MCP:']
+        self.assertEqual([text.index(section) for section in sections],
+                         sorted(text.index(section) for section in sections))
+        everyday = text.split(sections[0], 1)[1].split(sections[1], 1)[0]
+        for option in ('--init', '--dry-run', '--config'):
+            self.assertIn(option, everyday)
+        for option in ('--preview', '--user-config', '--trust-project'):
+            self.assertNotIn(option, text)
+        self.assertIn('bare Shipyard delivery request', text)
+
     def test_direct_cli_fails_cleanly_outside_git_without_explicit_project(self):
         result = subprocess.run([sys.executable, str(SKILL / 'scripts/shipyard.py'),
                                  '--client', 'claude', '--user-config', str(self.personal),
