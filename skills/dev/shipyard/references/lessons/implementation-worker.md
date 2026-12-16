@@ -117,6 +117,12 @@ lessons:
   - id: iw-039
     added: 2026-12-16
     status: active
+  - id: iw-040
+    added: 2026-12-16
+    status: active
+  - id: iw-041
+    added: 2026-12-16
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -396,3 +402,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The moved elements render correctly and pass structural checks, but the keyboard focus ring (outline width + outline offset beyond the element box) is clipped by the scroll container's padding box on the sides where the wrapper has no padding — an accessibility regression invisible in screenshots and DOM assertions.
 - Do instead: When creating or repurposing a scroll container, give it padding at least equal to the focus ring's total extent (outline + offset) on every side, and add a harness assertion for that clearance plus a no-display-none reachability check for the moved control at every breakpoint.
 - Why: Overflow clipping applies to outlines, not just content; the previous container's incidental padding often masked this, and the regression only shows for keyboard users at the affected breakpoint.
+
+## [iw-040] Scrub secrets from structured output before serialization, not after
+
+- Trigger: Redacting secret values (URL credentials, tokens, query values) from output that is serialized to JSON or another escaping format, including raw/debug renderings of a server response.
+- Pattern: Rendering first and text-scrubbing the serialized string. The serializer escapes characters inside the secret (JSON turns &, <, > into \u0026-style sequences and backslash-escapes quotes), so the plain-text secret no longer matches and survives in trivially decodable form — while tests using only alphanumeric or slash-class secrets pass.
+- Do instead: Scrub the decoded structure before marshaling: walk strings, object keys, and numbers recursively and blank secret forms there; or, if post-scrubbing is unavoidable, add every escaped form of each secret to the scrub list. Include a test whose secret contains &, <, >, quote, and backslash, asserting neither raw nor escaped forms appear and the output still parses.
+- Why: Escaping is a reversible encoding, not redaction; any scrub that runs after it must know every encoding the serializer can produce, which is exactly what pre-serialization scrubbing avoids.
+
+## [iw-041] Epoch-guard async completions after clearing sensitive UI state
+
+- Trigger: A UI clears sensitive state (credentials, tokens, rendered secrets) on logout, auth failure, or navigation, while requests that render that state may still be in flight.
+- Pattern: Clearing only the currently rendered panels. A request started before the clear completes afterward and repopulates the cleared panels — behind a login screen or under a different selection's name — re-exposing exactly what the clear was meant to remove. Alternate entry points to the same screen (manual logout vs auth-failure handler) often bypass the clear entirely.
+- Do instead: Put the clear in the single funnel every entry path passes through (e.g. the show-login function itself), bump a generation/epoch counter there, and have every completion path capture the epoch at start and check it before rendering — success and error alike, while still resetting busy flags. Add harness cases that hold a response mid-flight, trigger the clear, release, and assert nothing renders.
+- Why: Clearing is a point-in-time action; without a generation check, in-flight work is a time machine that undoes it, and the hole is invisible to tests that never overlap a clear with a pending request.

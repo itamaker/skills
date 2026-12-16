@@ -42,6 +42,9 @@ lessons:
   - id: pm-014
     added: 2026-12-16
     status: active
+  - id: pm-015
+    added: 2026-12-16
+    status: active
 ---
 
 # Project-manager lessons
@@ -146,3 +149,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The ticket repeats the prototype's wording literally, but the real screen has different elements — the named button or label does not exist — so the worker silently invents the correspondence and the interpretation never reaches the user.
 - Do instead: In the ticket, state the decision's principle and the coordinator's explicit mapping onto the real elements (which real control plays which prototype role), require the worker and advisor to flag the mapping in their reports, and relay it in the ship report as an interpretation, not a literal port.
 - Why: Synthetic prototypes decide principles, not element identity; an unrecorded mapping is an unreviewed product decision hiding inside an approved one.
+
+## [pm-015] Merge each lane as soon as its review passes; never accumulate unmerged lanes
+
+- Trigger: Coordinating parallel lanes in an environment where the coordinator process can die without warning (host replacement, session loss) before the round's ship step.
+- Pattern: Lanes are built and reviewed but held unmerged until the whole round is ready to ship; the coordinator dies in that window, and the next coordinator inherits built-but-unmerged branches with no recorded verdicts — re-reviewing finished work or stalling the ship while state is reconstructed.
+- Do instead: Merge incrementally — the moment a lane has its advisor GO (or conditional fixes applied and re-verified), merge it to main, push, and re-run its harness on main before moving to the next lane. Respect merge-order dependencies between lanes, but never let a mergeable lane wait for its siblings. Record verdicts in commit messages so a successor can trust them without re-asking.
+- Why: Merged-and-pushed work survives coordinator death; unmerged branches plus unrecorded verdicts do not. Incremental merging bounds the loss from any single failure to the one lane in flight.
