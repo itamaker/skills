@@ -50,7 +50,7 @@ def parser():
     result.add_argument('--dry-run', dest='preview', action=Once, nargs=0, default=False, help='Validate without saving or recording an override')
     result.add_argument('--preview', action=Once, nargs=0, default=False, help=argparse.SUPPRESS)
     result.add_argument('--init', action=Once, nargs=0, default=False,
-                        help='Read this Git project and save a first project profile; use --dry-run to only show it')
+                        help='Read this Git project and create or refresh its project profile; use --dry-run to only show it')
     personas = result.add_mutually_exclusive_group()
     personas.add_argument('--personas', action=Once, nargs=0, default=False, help='List personal profiles and active role selections')
     personas.add_argument('--persona-show', action=Once, metavar='ROLE', help='Read the selected profile for a role')

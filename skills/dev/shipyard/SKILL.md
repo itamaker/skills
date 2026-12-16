@@ -16,7 +16,7 @@ If the text after the skill name (`/shipyard`, `/itamaker-skills:shipyard` in th
 Copying the skill into a repository is not using it. When you coordinate development under Shipyard, do these before the first edit of a round, and say in one line which ones apply:
 
 1. Read your lessons file and load your role's stage prompt (below). The coordinator also checks the MCP switch (`/shipyard --mcp status`, off unless set) and writes its line into the round note.
-2. If present, use `.shipyard/project.json` to orient yourself: verify its cited files and use its role suggestions without changing lane gates or authorization. Read the project's [delivery policy](references/delivery.md#standing-delivery-policy). Where the user has set none, ask once for the targets you will deliver to, record their answer, and do not ask again.
+2. If present, use `.shipyard/project.json` to orient yourself: verify its cited files and consult its `suggested_roles` and owner-confirmed role overrides without changing lane gates or authorization. Read the project's [delivery policy](references/delivery.md#standing-delivery-policy). Where the user has set none, ask once for the targets you will deliver to, record their answer, and do not ask again.
 3. Put each change in a lane (below). The lane sets its gates; record a skipped gate only when the lane calls for it.
 4. For more than one ticket in flight, keep a ticket board (the project's task record) with each ticket's state. A single fast-lane change needs no board beyond its PR.
 5. Brief each worker with its role's contract template; a worker does not inherit rules from this conversation.

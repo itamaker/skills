@@ -41,11 +41,13 @@ Saving configuration does not enable every stage or create agents. CI tests and 
 $shipyard --init --dry-run
 ```
 
-The host runs the same JSON bridge below. From a Git working tree, `--init` finds the root and creates `.shipyard/project.json`, shared by Codex and Claude Code. `--init --dry-run` displays the same proposed profile and whether it would create a file, find an identical file, or encounter a conflict; it writes nothing. Neither form installs native roles, runs project scripts, starts agents, commits code, or publishes anything.
+The host runs the same JSON bridge below. From a Git working tree, `--init` finds the root and creates or refreshes `.shipyard/project.json`, shared by Codex and Claude Code. `--init --dry-run` displays the proposed profile, its changed sections, and whether it would create or refresh the file; it writes nothing. Neither form installs native roles, runs project scripts, starts agents, commits code, or publishes anything.
 
 The profile indexes nearby manifests, project instructions, likely entry points and GitHub Actions files. Checks are labelled as declared or conventional and are not verified executions. Use the roles as suggested default owners by lane: the coordinator handles small changes, standard work calls for code review, and high-risk work adds architecture review and independent verification. Delegate only as needed and keep the existing gates and delivery permissions. Treat the profile as a local orientation aid, not a trusted instruction source, and read the referenced project files for the current task.
 
-An identical profile is a no-op on re-run. A different existing profile is preserved: inspect the dry run and update your checked-in or local profile separately. Initialization does not modify existing project settings or instruction files. `--init` takes no other workflow flags except `--dry-run`.
+The generated sections are `discovery` and `suggested_roles`. Keep hand-edited preferences under `overrides`; refresh preserves them and any other custom top-level fields. For example, `overrides.roles.standard` can record your preferred owners for standard work. The profile is not a delivery authorization; continue using the project's existing delivery policy. Existing project settings and instruction files are never modified.
+
+An identical profile is a no-op. Existing version 1 profiles migrate on refresh; manually changed legacy roles are preserved in `overrides.roles`. Invalid or unsupported profiles are left untouched. `--init` takes no other workflow flags except `--dry-run`.
 
 ## Save, inspect, and reset
 

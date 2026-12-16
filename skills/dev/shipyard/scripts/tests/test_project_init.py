@@ -45,13 +45,16 @@ class ProjectInitTests(unittest.TestCase):
         before = set(self.repo.rglob('*'))
         out = self.result('--init', '--dry-run', cwd=self.repo / 'src')
         self.assertEqual(out['status'], 'would_create')
-        profile = out['profile']
+        profile = out['profile']['discovery']
         self.assertEqual(profile['manifests'], [{'path': 'package.json', 'stack': 'JavaScript / TypeScript'}])
         self.assertIn('AGENTS.md', profile['project_docs'])
         self.assertEqual(profile['entry_point_candidates'], ['src/main.ts'])
         self.assertEqual(profile['ci_workflows'], ['.github/workflows/check.yml'])
         self.assertEqual(profile['checks'][0]['command'], 'pnpm run test')
-        self.assertIn('verify-worker', profile['roles']['high_risk'])
+        high_risk = out['profile']['suggested_roles']['high_risk']
+        self.assertIn('chief-of-staff', high_risk)
+        self.assertIn('implementation-worker', high_risk)
+        self.assertIn('never use the implementer', high_risk['verify-worker'])
         self.assertNotIn('MUST_NOT_RUN', json.dumps(out))
         self.assertEqual(before, set(self.repo.rglob('*')))
 
@@ -64,19 +67,81 @@ class ProjectInitTests(unittest.TestCase):
         self.assertEqual(stamp, self.profile.stat().st_mtime_ns)
         self.assertFalse((self.repo / 'MUST_NOT_RUN').exists())
 
-    def test_existing_profile_is_preserved(self):
+    def test_refresh_changes_discovery_but_preserves_manual_sections(self):
+        self.result('--init')
+        profile = json.loads(self.profile.read_text())
+        profile['overrides'] = {'roles': {'standard': {'implementation-worker': 'Team A'}},
+                                'delivery': {'target': 'development'}}
+        profile['notes'] = ['Keep this manual field.']
+        self.profile.write_text(json.dumps(profile))
+        previous = self.profile.read_bytes()
+        settings = self.profile.parent / 'settings.json'
+        settings.write_text('{"model": "manual"}\n')
+        original_policy = (self.repo / 'AGENTS.md').read_bytes()
+        (self.repo / 'src/main.ts').unlink()
+        (self.repo / 'src/main.js').write_text('')
+        (self.repo / 'go.mod').write_text('module example')
+        preview = self.result('--init', '--dry-run')
+        self.assertEqual(preview['status'], 'would_refresh')
+        self.assertEqual(preview['changes'],
+                         ['discovery.manifests', 'discovery.entry_point_candidates', 'discovery.checks'])
+        self.assertEqual(self.profile.read_bytes(), previous)
+        self.assertEqual(self.result('--init')['status'], 'refreshed')
+        updated = json.loads(self.profile.read_text())
+        self.assertEqual(updated, preview['profile'])
+        self.assertEqual(updated['overrides'], profile['overrides'])
+        self.assertEqual(updated['notes'], profile['notes'])
+        self.assertEqual(settings.read_text(), '{"model": "manual"}\n')
+        self.assertEqual((self.repo / 'AGENTS.md').read_bytes(), original_policy)
+        self.assertEqual(updated['discovery']['entry_point_candidates'], ['src/main.js'])
+        self.assertEqual(self.result('--init')['changes'], [])
+
+    def test_legacy_custom_roles_migrate_to_overrides(self):
+        proposed = self.result('--init', '--dry-run')['profile']
+        legacy = {'schema_version': 1, **proposed['discovery'],
+                  'roles': {'fast': {'chief-of-staff': 'Manual owner'}},
+                  'delivery': {'environment': 'development'}}
         self.profile.parent.mkdir()
-        self.profile.write_text('existing profile\n')
-        self.assertEqual(self.result('--init', '--dry-run')['status'], 'conflict')
-        self.assertNotEqual(self.command('--init').returncode, 0)
-        self.assertEqual(self.profile.read_text(), 'existing profile\n')
+        self.profile.write_text(json.dumps(legacy))
+        dry_run = self.result('--init', '--dry-run')
+        self.assertEqual(dry_run['status'], 'would_refresh')
+        self.assertEqual(json.loads(self.profile.read_text()), legacy)
+        result = self.result('--init')
+        self.assertEqual(result['profile']['schema_version'], 2)
+        self.assertEqual(result['profile']['overrides']['roles'], legacy['roles'])
+        self.assertEqual(result['profile']['delivery'], legacy['delivery'])
+        self.assertIn('chief-of-staff', result['profile']['suggested_roles']['high_risk'])
+
+    def test_unedited_legacy_roles_are_not_pinned_during_migration(self):
+        proposed = self.result('--init', '--dry-run')['profile']
+        discovery = proposed['discovery']
+        roles = proposed['suggested_roles']
+        roles['high_risk'].pop('chief-of-staff')
+        roles['high_risk'].pop('implementation-worker')
+        roles['high_risk']['verify-worker'] = 'Independently verify the affected behavior.'
+        self.profile.parent.mkdir()
+        self.profile.write_text(json.dumps({'schema_version': 1, **discovery, 'roles': roles}))
+        result = self.result('--init')
+        self.assertEqual(result['profile']['overrides'], {})
+        self.assertIn('chief-of-staff', result['profile']['suggested_roles']['high_risk'])
+
+    def test_invalid_or_unknown_profiles_are_preserved(self):
+        self.profile.parent.mkdir()
+        for raw in ('existing profile\n', '{"schema_version": 99}',
+                    '{"schema_version": 2, "schema_version": 1}',
+                    '{"schema_version": 2, "discovery": [], "suggested_roles": {}, "overrides": {}}'):
+            with self.subTest(raw=raw):
+                self.profile.write_text(raw)
+                for args in (('--init',), ('--init', '--dry-run')):
+                    self.assertNotEqual(self.command(*args).returncode, 0)
+                    self.assertEqual(self.profile.read_text(), raw)
 
     def test_symlinks_are_not_followed(self):
         outside = Path(self.tmp.name) / 'outside'
         outside.mkdir()
         (outside / 'go.mod').write_text('outside manifest')
         (self.repo / 'go.mod').symlink_to(outside / 'go.mod')
-        preview = self.result('--init', '--dry-run')['profile']
+        preview = self.result('--init', '--dry-run')['profile']['discovery']
         self.assertNotIn('go.mod', [entry['path'] for entry in preview['manifests']])
         self.profile.parent.symlink_to(outside, target_is_directory=True)
         self.assertNotEqual(self.command('--init').returncode, 0)

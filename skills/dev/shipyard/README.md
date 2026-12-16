@@ -32,7 +32,7 @@ Install the skill (see below), then ask in plain words, or use flat parameters:
 /shipyard --config
 ```
 
-`--init` reads project evidence and saves suggested role ownership to `.shipyard/project.json`; add `--dry-run` to see the result without writing. It does not start agents. See [project initialization](references/commands.md#initialize-a-project).
+`--init` creates or refreshes project evidence and suggested roles in `.shipyard/project.json`; add `--dry-run` to see which sections would change without writing. Manual overrides are preserved. It does not start agents. See [project initialization](references/commands.md#initialize-a-project).
 
 Codex uses `$shipyard` with its own model IDs:
 
