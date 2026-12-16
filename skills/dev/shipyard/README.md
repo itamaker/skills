@@ -24,11 +24,15 @@ An illustrative mock-up, not a recording. [Watch it as MP4](./assets/shipyard-de
 Install the skill (see below), then ask in plain words, or use flat parameters:
 
 ```text
+/shipyard --init --dry-run
+/shipyard --init
 /shipyard --implement sonnet:medium --code-review opus:high
 /shipyard --verify sonnet:high --ci sonnet:medium --deliver haiku:low
-/shipyard --implement sonnet:medium --preview
+/shipyard --implement sonnet:medium --dry-run
 /shipyard --config
 ```
+
+`--init` reads project evidence and saves suggested role ownership to `.shipyard/project.json`; add `--dry-run` to see the result without writing. It does not start agents. See [project initialization](references/commands.md#initialize-a-project).
 
 Codex uses `$shipyard` with its own model IDs:
 

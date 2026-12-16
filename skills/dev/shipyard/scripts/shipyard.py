@@ -28,7 +28,7 @@ class Parser(argparse.ArgumentParser):
 class Once(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
         seen = getattr(namespace, '_seen_options', set())
-        if option_string in seen:
+        if option_string in seen or (self.dest == 'preview' and getattr(namespace, 'preview', False)):
             raise CommandError(f'Duplicate option: {option_string}')
         seen.add(option_string)
         namespace._seen_options = seen
@@ -47,7 +47,10 @@ def parser():
         scope.add_argument(f'--{option}', action=Once, nargs=0, default=False, help=description)
     result.add_argument('--config', action=Once, nargs=0, default=False, help='Show all nine stage settings without changing them')
     result.add_argument('--reset', action=Once, metavar='TARGET[,TARGET]|all', help='Remove selected stage overrides and reveal inherited values')
-    result.add_argument('--preview', action=Once, nargs=0, default=False, help='Validate without saving or recording an override')
+    result.add_argument('--dry-run', dest='preview', action=Once, nargs=0, default=False, help='Validate without saving or recording an override')
+    result.add_argument('--preview', action=Once, nargs=0, default=False, help=argparse.SUPPRESS)
+    result.add_argument('--init', action=Once, nargs=0, default=False,
+                        help='Read this Git project and save a first project profile; use --dry-run to only show it')
     personas = result.add_mutually_exclusive_group()
     personas.add_argument('--personas', action=Once, nargs=0, default=False, help='List personal profiles and active role selections')
     personas.add_argument('--persona-show', action=Once, metavar='ROLE', help='Read the selected profile for a role')
@@ -177,8 +180,9 @@ def mcp(argv, cwd=None, module=None):
                          help='Comma-separated capabilities to allow when on, or all')
     command.add_argument('--save', choices=('project', 'user'), action=Once,
                          help='Persist the switch instead of applying it to this round only')
-    command.add_argument('--preview', nargs=0, default=False, action=Once,
+    command.add_argument('--dry-run', dest='preview', nargs=0, default=False, action=Once,
                          help='Validate a save without writing')
+    command.add_argument('--preview', action=Once, nargs=0, default=False, help=argparse.SUPPRESS)
     for key in sorted(CONTEXT):
         flag = f'--{key.replace("_", "-")}'
         if key in ('trust_project', 'no_project_settings'):
@@ -193,7 +197,7 @@ def mcp(argv, cwd=None, module=None):
     if args.mcp == 'off' and args.capabilities is not None:
         raise CommandError('--capabilities applies only with --mcp on')
     if args.preview and not args.save:
-        raise CommandError('--preview applies only with --save')
+        raise CommandError('--dry-run applies only with --save')
     module = module or mcp_module()
     # Same trust rules as `--config`: the host's established Git root counts unless saving personally.
     context = {'project': args.project, 'user_config': args.user_config,
@@ -260,6 +264,12 @@ def handle(argv, *, backend=None, cwd=None, input_text=None):
     host_only = {f'--{key.replace("_", "-")}' for key in CONTEXT}
     if getattr(args, '_seen_options', set()) <= host_only:
         return ship(args.project or cwd)
+    if args.init:
+        allowed = {'--init', '--dry-run', '--client', '--project', '--trust-project'}
+        if args._seen_options - allowed:
+            raise CommandError('--init accepts only --dry-run and host project context')
+        initialize = runpy.run_path(str(Path(__file__).with_name('project_init.py')))['initialization']
+        return initialize(args.project or cwd or Path.cwd(), dry_run=args.preview)
     if any((args.personas, args.persona_show, args.persona, args.persona_create,
             args.persona_reset, args.name is not None, args.traits is not None)):
         spec = importlib.util.spec_from_file_location('shipyard_personas', Path(__file__).with_name('persona_settings.py'))
@@ -283,7 +293,7 @@ def handle(argv, *, backend=None, cwd=None, input_text=None):
             operations.append({'action': 'reset', 'stage': stage, 'role': role})
             names.append(target)
     if args.config and (operations or args.preview):
-        raise CommandError('--config cannot be mixed with changes or --preview')
+        raise CommandError('--config cannot be mixed with changes or --dry-run')
     if not args.config and not operations:
         raise CommandError('Specify a stage assignment, --config, --reset, or --help')
     if args.next and sum(operation['action'] == 'set' for operation in operations) > 1:

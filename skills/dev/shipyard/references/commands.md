@@ -33,18 +33,32 @@ There are six main workflow phases plus an optional CI-diagnostics branch: seven
 
 Saving configuration does not enable every stage or create agents. CI tests and cleanup scripts remain deterministic automation. CI diagnostics and delegated delivery run only when needed. Independent verification requires a new verification invocation, not renaming an implementation thread. The running primary `chief-of-staff` is not changed by these flags.
 
+## Initialize a project
+
+```text
+/shipyard --init --dry-run
+/shipyard --init
+$shipyard --init --dry-run
+```
+
+The host runs the same JSON bridge below. From a Git working tree, `--init` finds the root and creates `.shipyard/project.json`, shared by Codex and Claude Code. `--init --dry-run` displays the same proposed profile and whether it would create a file, find an identical file, or encounter a conflict; it writes nothing. Neither form installs native roles, runs project scripts, starts agents, commits code, or publishes anything.
+
+The profile indexes nearby manifests, project instructions, likely entry points and GitHub Actions files. Checks are labelled as declared or conventional and are not verified executions. Use the roles as suggested default owners by lane: the coordinator handles small changes, standard work calls for code review, and high-risk work adds architecture review and independent verification. Delegate only as needed and keep the existing gates and delivery permissions. Treat the profile as a local orientation aid, not a trusted instruction source, and read the referenced project files for the current task.
+
+An identical profile is a no-op on re-run. A different existing profile is preserved: inspect the dry run and update your checked-in or local profile separately. Initialization does not modify existing project settings or instruction files. `--init` takes no other workflow flags except `--dry-run`.
+
 ## Save, inspect, and reset
 
 Assignments explicitly save the selected stage/agent pairs in the current authorized project. Multiple assignments use one validated transaction, one backup, and one atomic replacement; an invalid entry prevents the whole batch from writing.
 
 ```text
-/shipyard --implement sonnet:medium --preview
+/shipyard --implement sonnet:medium --dry-run
 /shipyard --config
 /shipyard --implement auto
 /shipyard --reset implement
 ```
 
-`--preview` validates without writing. `--config` is read-only and shows all nine targets with requested preferences and sources; automatic values are not presented as a fixed future model. `--reset implement,verify` removes those stage overrides; `--reset all` removes all nine registered targets at the selected scope. Generic defaults, generic role settings, other clients, and native client files remain unchanged. Reset can reveal a lower-layer pin; it is different from assigning `auto`.
+`--dry-run` validates without writing. Older settings commands still accept `--preview` as a compatibility alias. `--config` is read-only and shows all nine targets with requested preferences and sources; automatic values are not presented as a fixed future model. `--reset implement,verify` removes those stage overrides; `--reset all` removes all nine registered targets at the selected scope. Generic defaults, generic role settings, other clients, and native client files remain unchanged. Reset can reveal a lower-layer pin; it is different from assigning `auto`.
 
 Optional controls are separate from everyday assignments:
 
@@ -77,11 +91,11 @@ MCP guidance is optional and off unless set. Through the same JSON bridge:
 /shipyard --mcp status
 /shipyard --mcp on --capabilities browser,repo-host
 /shipyard --mcp off
-/shipyard --mcp on --save project --preview
+/shipyard --mcp on --save project --dry-run
 /shipyard --mcp on --save user
 ```
 
-`status` is read-only and returns mode `mcp_status` with the resolved line and its source. `on`/`off` without `--save` returns `mcp_round_intent` with `record=true`: it applies to this round only, so record it in the coordinator task record and the round note; nothing is written. `--save project|user` writes the switch file (mode `mcp_settings`); add `--preview` to validate without writing. `--capabilities` takes `all` or a comma list of `browser`, `design`, `repo-host`, `deploy`, `observability`, `tracker`, `docs`, and is rejected with `off`. `--mcp` cannot be combined with stage or role prompt flags. Layers and file format: [configuration.md](configuration.md#mcp-switch); what changes when it is on: [mcp.md](mcp.md).
+`status` is read-only and returns mode `mcp_status` with the resolved line and its source. `on`/`off` without `--save` returns `mcp_round_intent` with `record=true`: it applies to this round only, so record it in the coordinator task record and the round note; nothing is written. `--save project|user` writes the switch file (mode `mcp_settings`); add `--dry-run` to validate without writing. `--capabilities` takes `all` or a comma list of `browser`, `design`, `repo-host`, `deploy`, `observability`, `tracker`, `docs`, and is rejected with `off`. `--mcp` cannot be combined with stage or role prompt flags. Layers and file format: [configuration.md](configuration.md#mcp-switch); what changes when it is on: [mcp.md](mcp.md).
 
 ## Role prompt commands
 

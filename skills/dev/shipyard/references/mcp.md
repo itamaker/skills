@@ -12,7 +12,7 @@ Check it once at entry with `/shipyard --mcp status` (or the `mcp` line of `/shi
 4. Personal `$XDG_CONFIG_HOME/shipyard/mcp-settings.json` (or `~/.config/shipyard/`).
 5. Default: off.
 
-Save only on an explicit request: `/shipyard --mcp on --save project` (or `--save user`); add `--preview` to validate without writing. The file is `{"version": 1, "mcp": "on", "capabilities": "all"}` or a list of capabilities. Muse has no settings file: record the switch in the task record. Details: [configuration.md](configuration.md#mcp-switch).
+Save only on an explicit request: `/shipyard --mcp on --save project` (or `--save user`); add `--dry-run` to validate without writing. The file is `{"version": 1, "mcp": "on", "capabilities": "all"}` or a list of capabilities. Muse has no settings file: record the switch in the task record. Details: [configuration.md](configuration.md#mcp-switch).
 
 "Off" means Shipyard gives no MCP guidance. It does not remove tools: in Claude Code, roles without a `tools:` line already inherit the session's MCP tools. The three native advisors keep `tools: Read, Grep, Glob` either way.
 
