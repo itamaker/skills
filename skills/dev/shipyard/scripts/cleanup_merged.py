@@ -13,8 +13,8 @@ class CleanupError(Exception):
     pass
 
 
-def run(argv):
-    result = subprocess.run(argv, text=True, capture_output=True)
+def run(argv, cwd=None):
+    result = subprocess.run(argv, text=True, capture_output=True, cwd=cwd)
     if result.returncode:
         raise CleanupError(f"{' '.join(argv[:3])}: {result.stderr.strip()}")
     return result.stdout.strip()
@@ -128,8 +128,11 @@ def main():
     parser.add_argument('--pr', required=True, type=int)
     parser.add_argument('--remote', default='origin')
     parser.add_argument('--released', action='store_true', help='Coordinator confirms no live task/session claims this branch')
-    parser.add_argument('--apply', action='store_true', help='Perform deletion; default is a read-only dry run')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--dry-run', action='store_true', help='Show the plan without making changes (default)')
+    mode.add_argument('--apply', action='store_true', help='Perform deletion; default is a read-only dry run')
     args = parser.parse_args()
+    del args.dry_run  # Both the explicit flag and the default leave apply false.
     try:
         print(cleanup(**vars(args)))
     except (CleanupError, KeyError, TypeError, ValueError, AttributeError, OSError) as exc:

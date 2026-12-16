@@ -48,6 +48,17 @@ def parser():
     result.add_argument('--config', action=Once, nargs=0, default=False, help='Show all nine stage settings without changing them')
     result.add_argument('--reset', action=Once, metavar='TARGET[,TARGET]|all', help='Remove selected stage overrides and reveal inherited values')
     result.add_argument('--dry-run', dest='preview', action=Once, nargs=0, default=False, help='Validate without saving or recording an override')
+    operations = result.add_mutually_exclusive_group()
+    operations.add_argument('--cleanup', action=Once, nargs=0, default=False,
+                            help='Use --dry-run to inspect one merged PR branch')
+    operations.add_argument('--install', action=Once, nargs=0, default=False,
+                            help='Use --dry-run to inspect native client setup')
+    result.add_argument('--repo', action=Once, metavar='OWNER/REPO')
+    result.add_argument('--pr', action=Once, type=int)
+    result.add_argument('--remote', action=Once, default='origin')
+    result.add_argument('--released', action=Once, nargs=0, default=False)
+    result.add_argument('--clients', action=Once, choices=('codex', 'claude', 'both', 'muse'))
+    result.add_argument('--tier', action=Once, choices=('inherit', 'economy', 'balanced', 'deep'), default='inherit')
     result.add_argument('--preview', action=Once, nargs=0, default=False, help=argparse.SUPPRESS)
     result.add_argument('--init', action=Once, nargs=0, default=False,
                         help='Read this Git project and create or refresh its project profile; use --dry-run to only show it')
@@ -121,12 +132,41 @@ def context_flags(data):
     return flags
 
 
-def ship(path):
+def ship(path, *, dry_run=False):
     spec = importlib.util.spec_from_file_location('shipyard_ship_changes', Path(__file__).with_name('ship_changes.py'))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.inspect(path)
+    return module.inspect(path, dry_run=dry_run)
 
+
+
+def operation_preview(args, cwd, options, host_only):
+    if not args.preview or '--preview' in options:
+        raise CommandError('--cleanup and --install require the explicit --dry-run flag')
+    path = args.project or cwd or Path.cwd()
+    if args.cleanup:
+        allowed = {'--cleanup', '--dry-run', '--repo', '--pr', '--remote', '--released'}
+        if options - (host_only | allowed) or not args.repo or args.pr is None:
+            raise CommandError('--cleanup --dry-run requires --repo OWNER/REPO and --pr NUMBER')
+        module = runpy.run_path(str(Path(__file__).with_name('cleanup_merged.py')))
+        try:
+            result = module['cleanup'](
+                args.repo, args.pr, remote=args.remote, apply=False, released=args.released,
+                execute=lambda argv: module['run'](argv, cwd=path),
+            )
+        except (module['CleanupError'], KeyError, AttributeError) as exc:
+            raise CommandError(str(exc)) from exc
+        return {'mode': 'cleanup_dry_run', 'dry_run': True, 'result': result}
+    if options - (host_only | {'--install', '--dry-run', '--clients', '--tier'}):
+        raise CommandError('--install --dry-run accepts only --clients and --tier')
+    module = runpy.run_path(str(Path(__file__).with_name('install_clients.py')))
+    client = args.clients or args.client or 'both'
+    try:
+        changes = module['install'](Path(__file__).resolve().parents[1], Path.home(),
+                                    client=client, apply=False, tier=args.tier)
+    except module['InstallError'] as exc:
+        raise CommandError(str(exc)) from exc
+    return {'mode': 'install_dry_run', 'dry_run': True, 'client': client, 'changes': changes}
 
 def web(argv, cwd=None):
     """Validate `/shipyard web` and tell the host how to start the page (web.md)."""
@@ -264,6 +304,14 @@ def handle(argv, *, backend=None, cwd=None, input_text=None):
     host_only = {f'--{key.replace("_", "-")}' for key in CONTEXT}
     if getattr(args, '_seen_options', set()) <= host_only:
         return ship(args.project or cwd)
+    options = args._seen_options
+    public_options = options - host_only
+    if public_options == {'--dry-run'}:
+        return ship(args.project or cwd, dry_run=True)
+    if args.cleanup or args.install:
+        return operation_preview(args, cwd, options, host_only)
+    if public_options & {'--repo', '--pr', '--remote', '--released', '--clients', '--tier'}:
+        raise CommandError('Operation options require --cleanup or --install')
     if args.init:
         allowed = {'--init', '--dry-run', '--client', '--project', '--trust-project'}
         if args._seen_options - allowed:

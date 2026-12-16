@@ -4,6 +4,7 @@
 import fnmatch
 import os
 from pathlib import Path, PurePosixPath
+import runpy
 import subprocess
 
 
@@ -14,6 +15,7 @@ SENSITIVE = ('.env', '.env.*', '*.pem', '*.key', '*.p12', '*.pfx', 'id_rsa*', 'i
              '*credential*', 'secrets.*', '*.keystore', '.npmrc', '.pypirc')
 TEMPLATE_SUFFIXES = ('.example', '.sample', '.template', '.dist')
 DEFAULT_NAMES = ('main', 'master', 'trunk', 'develop')
+UNMERGED = {'DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU'}
 
 
 class ShipError(ValueError):
@@ -66,7 +68,7 @@ def count(root, revisions):
     return int(output.strip()) if output and output.strip().isdigit() else None
 
 
-def inspect(path=None):
+def inspect(path=None, *, dry_run=False):
     start = Path(path or os.getcwd())
     top = git(start, 'rev-parse', '--show-toplevel')
     if top is None:
@@ -77,17 +79,13 @@ def inspect(path=None):
     default = remote_head.strip().split('/', 1)[-1] if remote_head else None
     upstream = git(root, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}')
     upstream = upstream.strip() if upstream else None
-    if upstream:
-        ahead = count(root, f'{upstream}..HEAD')
-    elif default:
-        ahead = count(root, f'origin/{default}..HEAD')
-    else:
-        ahead = None
+    baseline = upstream or (f'origin/{default}' if default else None)
+    ahead = count(root, f'{baseline}..HEAD') if baseline else None
     entries = changes(root)
     paths = [item['path'] for item in entries] + [item['from'] for item in entries if 'from' in item]
     on_default = branch == default if default else branch in DEFAULT_NAMES
     nothing = not entries and not ahead
-    return {
+    report = {
         'mode': 'ship',
         'repository': str(root),
         'branch': branch,
@@ -103,4 +101,70 @@ def inspect(path=None):
         'note': ('Nothing to ship: the working tree is clean and no local commits are ahead.' if nothing else
                  'Read-only report. Follow delivery.md#ship-the-current-changes; path hints do not replace '
                  'reading the diff.'),
+    }
+
+
+    return plan(root, report, baseline) if dry_run else report
+
+
+def scoped_checks(root, paths):
+    """Recommend only checks whose manifest scope contains a changed path."""
+    inventory = runpy.run_path(str(Path(__file__).with_name('project_init.py')))['inventory'](root)
+    selected = []
+    for check in inventory['checks']:
+        directory = check['directory']
+        matching = [path for path in paths if directory == '.' or
+                    PurePosixPath(directory) in PurePosixPath(path).parents]
+        if matching:
+            selected.append({**check, 'status': 'not_run', 'matched_paths': matching[:8]})
+    return selected
+
+
+def plan(root, report, baseline):
+    ahead = report['commits_ahead']
+    committed = [] if ahead == 0 else None
+    if baseline and ahead:
+        base = git(root, 'merge-base', baseline, 'HEAD')
+        if base:
+            output = git(root, 'diff', '--no-ext-diff', '--no-textconv', '--no-renames',
+                         '--name-only', '-z', base.strip(), 'HEAD', '--')
+            if output is not None:
+                committed = sorted(set(output.split('\0')) - {''})
+    paths = sorted({path for entry in report['changes']
+                    for path in (entry['path'], entry.get('from')) if path} | set(committed or ()))
+    sensitive_paths = [path for path in paths if sensitive(path)]
+    high_risk_paths = [path for path in paths if risky(path)]
+    if sensitive_paths or high_risk_paths:
+        lane = 'high_risk_candidate'
+    elif committed is None:
+        lane = 'undetermined'
+    elif not paths:
+        lane = None
+    elif len(paths) <= 5 and all(PurePosixPath(path).suffix.lower() in ('.md', '.rst') for path in paths):
+        lane = 'fast_candidate'
+    else:
+        lane = 'standard_candidate'
+    blockers = []
+    if committed is None:
+        blockers.append('No comparable local upstream or default ref; committed changes are unknown.')
+    if sensitive_paths:
+        blockers.append('Review and exclude sensitive files before publishing.')
+    if any(entry['status'] in UNMERGED for entry in report['changes']):
+        blockers.append('Resolve unmerged files before publishing.')
+    known_empty = not paths and committed == []
+    return {
+        **report, 'mode': 'ship_dry_run', 'dry_run': True, 'nothing_to_ship': known_empty,
+        'committed_paths': committed, 'paths_to_review': paths,
+        'sensitive_paths': sensitive_paths, 'high_risk_paths': high_risk_paths,
+        'lane_candidate': lane, 'checks': scoped_checks(root, paths) if paths else [],
+        'blockers': blockers,
+        'publish_plan': {
+            'branch': 'not_applicable' if known_empty else (
+                'new_task_branch' if report['on_default_branch'] or report['detached'] else 'current_task_branch'),
+            'push_and_draft_pr': 'not_applicable' if known_empty else (
+                'blocked' if blockers else 'conditional_on_review_checks_and_authorization'),
+            'merge_and_deploy': 'not_evaluated',
+        },
+        'note': ('Read-only plan. Inspect the diff before fixing the lane or scope. '
+                 'Suggested checks are not executed; this command never commits, pushes, opens a PR, merges, or deploys.'),
     }

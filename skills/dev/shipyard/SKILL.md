@@ -9,6 +9,8 @@ The main conversation owns the user's goal, priorities, integration, and final a
 
 If the text after the skill name (`/shipyard`, `/itamaker-skills:shipyard` in the Claude plugin, or `$shipyard`) begins with `--`, follow [commands.md](references/commands.md) first and pass the literal arguments to the flat-parameter helper. Do not reinterpret malformed flags as natural language or interpolate them into shell code. With nothing after the skill name, ship the current changes: follow [ship the current changes](references/delivery.md#ship-the-current-changes). With `web` after it, open the live flow chart: follow [web.md](references/web.md). Natural-language requests remain available.
 
+`--dry-run` alone, or with `--cleanup` or `--install`, is a preview only. Report the plan or the blocker and stop; never continue to delivery, deletion, or installation.
+
 `--init` is a standalone project setup command, not a delivery round. Report its project and role findings, then stop without starting any roles or running tests. `--init --dry-run` writes nothing.
 
 ## Entry checklist

@@ -33,6 +33,22 @@ There are six main workflow phases plus an optional CI-diagnostics branch: seven
 
 Saving configuration does not enable every stage or create agents. CI tests and cleanup scripts remain deterministic automation. CI diagnostics and delegated delivery run only when needed. Independent verification requires a new verification invocation, not renaming an implementation thread. The running primary `chief-of-staff` is not changed by these flags.
 
+## Preview delivery, cleanup, or client setup
+
+```text
+/shipyard --dry-run
+/shipyard --cleanup --repo owner/repo --pr 123 --released --dry-run
+/shipyard --install --clients codex --dry-run
+```
+
+The same flags follow `$shipyard` in Codex. These forms are read-only and never proceed to the actual operation.
+
+- `--dry-run` alone previews delivering the working tree and commits ahead of the local upstream or default ref. Its lane is tentative. It reports sensitive paths and blockers, checks whose manifest scope matches the changes, and when a push or Draft PR would be considered. Suggested checks have a source and a `not_run` status; they are not commands the dry run executes or evidence of a pass. Merge and deploy authorization is not inferred.
+- `--cleanup --dry-run` checks the exact, released PR branch against GitHub and local/remote refs. Report a failed guard as a blocker; do not claim `--released` until the coordinator has confirmed the branch is unclaimed. No refs or worktrees are changed.
+- `--install --dry-run` shows native role assets that would be installed, retained, or retired, with no writes. It defaults to the host client; `--clients` can select a different client or both. An optional `--tier` previews a next-session preset.
+
+The standalone cleanup and installation helpers also accept `--dry-run`, and remain read-only by default. Their existing write flag cannot be combined with `--dry-run`.
+
 ## Initialize a project
 
 ```text

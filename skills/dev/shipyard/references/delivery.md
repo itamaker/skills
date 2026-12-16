@@ -18,6 +18,8 @@ A bare `/shipyard` (or `$shipyard`, nothing after it) ships what is already in t
 
 The bare command never authorizes production, secrets, account or billing changes, spending, migrations on shared data or deleting data; those still need the user's yes. Report the branch, PR, checks and what was merged or deployed.
 
+Use `/shipyard --dry-run` to see the candidate scope, lane, source-backed checks, and publishing conditions without running anything. This plans from local Git evidence; an unknown comparison base is a blocker, not proof that the repository is clean.
+
 ## Standing delivery policy
 
 Asking for the same merge again on every PR costs the user a reply each time and stalls the round. When the user states how delivery should go ("merge it yourself once tests and reviews pass", "ship each feature to dev"), write it down once, in their words, where every session reads it: the repository's `CLAUDE.md` or `AGENTS.md`, or the project's task record. One line per target:
@@ -53,7 +55,7 @@ From the matching repository, run the bundled helper after all claims are releas
 python3 /path/to/shipyard/scripts/cleanup_merged.py --repo owner/repo --pr 123 --released --apply
 ```
 
-Resolve `/path/to/shipyard` from the loaded skill's directory. Omit `--apply` for a read-only preview. The script needs Python 3, Git, authenticated `gh`, and access to the matching Git remote. `--released` is a coordinator assertion of exclusive release; the script cannot discover live model sessions or provide a distributed lock. Keep dispatch paused for that branch until cleanup finishes and serialize other clients' Git checkout/ref edits with this operation. Worktree rechecks narrow race windows but do not lock out unrelated Git processes.
+Resolve `/path/to/shipyard` from the loaded skill's directory. Use `--dry-run` instead of the write flag for a read-only preview. The script needs Python 3, Git, authenticated `gh`, and access to the matching Git remote. `--released` is a coordinator assertion of exclusive release; the script cannot discover live model sessions or provide a distributed lock. Keep dispatch paused for that branch until cleanup finishes and serialize other clients' Git checkout/ref edits with this operation. Worktree rechecks narrow race windows but do not lock out unrelated Git processes.
 
 The helper binds API proof to `github.com`, verifies same-repository merged PR provenance, protects the default/base and common long-lived branch names, checks configured protection for a live remote branch, rejects symbolic local heads, skips every checked-out worktree, and requires existing local/remote heads to equal the merged PR's exact head. Squash/rebase merges are supported through this PR evidence rather than ancestry alone. Remote deletion uses a SHA lease; local deletion compares the expected SHA without dereferencing symbolic refs. It never sweeps unrelated branches or removes worktrees. Retain branches needed by a dependent ticket or configured as long-lived/protected even if merged; check these in the task record and repository rules before invoking it.
 

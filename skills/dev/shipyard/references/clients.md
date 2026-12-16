@@ -71,7 +71,7 @@ The skill is self-contained: `assets/codex` and `assets/claude` own the native r
 After globally installing the skill, preview then explicitly apply its native configuration:
 
 ```bash
-python3 ~/.agents/skills/shipyard/scripts/install_clients.py --client both
+python3 ~/.agents/skills/shipyard/scripts/install_clients.py --client both --dry-run
 python3 ~/.agents/skills/shipyard/scripts/install_clients.py --client both --apply
 ```
 

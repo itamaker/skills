@@ -86,6 +86,41 @@ class ShipChangesTests(unittest.TestCase):
         self.assertEqual(result['mode'], 'ship')
         self.assertEqual([item['path'] for item in result['changes']], ['new.txt'])
 
+    def test_dry_run_includes_committed_scope_and_does_not_run_checks(self):
+        self.git(self.repo, 'checkout', '-q', '-b', 'feature/app')
+        app = self.repo / 'app'
+        app.mkdir()
+        (app / 'package.json').write_text('{"scripts":{"test":"touch SHOULD_NOT_RUN"}}')
+        (app / 'login.js').write_text('entry')
+        self.git(self.repo, 'add', 'app')
+        self.git(self.repo, 'commit', '-q', '-m', 'app')
+        (self.repo / 'notes.md').write_text('pending')
+        before = (self.repo / '.git/index').read_bytes()
+        payload = json.dumps({'arguments': '--dry-run', 'client': 'codex', 'project': str(self.repo)})
+        result = command.handle(['--input-json'], input_text=payload, cwd=self.root)
+        self.assertEqual(result['mode'], 'ship_dry_run')
+        self.assertEqual(result['committed_paths'], ['app/login.js', 'app/package.json'])
+        self.assertEqual(result['paths_to_review'], ['app/login.js', 'app/package.json', 'notes.md'])
+        self.assertEqual(result['lane_candidate'], 'high_risk_candidate')
+        self.assertEqual(result['checks'][0]['matched_paths'], ['app/login.js', 'app/package.json'])
+        self.assertEqual(result['checks'][0]['source'], 'app/package.json')
+        self.assertEqual(result['checks'][0]['status'], 'not_run')
+        self.assertEqual(result['publish_plan']['merge_and_deploy'], 'not_evaluated')
+        self.assertFalse((app / 'SHOULD_NOT_RUN').exists())
+        self.assertEqual((self.repo / '.git/index').read_bytes(), before)
+        self.assertFalse((self.remote / 'refs/heads/feature/app').exists())
+
+    def test_clean_dry_run_and_missing_baseline_are_distinct(self):
+        clean = command.handle(['--dry-run'], cwd=self.repo)
+        self.assertEqual(clean['checks'], [])
+        self.assertEqual(clean['publish_plan']['push_and_draft_pr'], 'not_applicable')
+        isolated = self.root / 'isolated'
+        self.git(self.root, 'init', '-q', str(isolated))
+        unknown = command.handle(['--dry-run'], cwd=isolated)
+        self.assertFalse(unknown['nothing_to_ship'])
+        self.assertIsNone(unknown['committed_paths'])
+        self.assertEqual(unknown['publish_plan']['push_and_draft_pr'], 'blocked')
+
     def test_outside_git_is_a_clear_error(self):
         outside = self.root / 'plain'
         outside.mkdir()

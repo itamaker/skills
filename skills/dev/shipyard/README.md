@@ -24,6 +24,7 @@ An illustrative mock-up, not a recording. [Watch it as MP4](./assets/shipyard-de
 Install the skill (see below), then ask in plain words, or use flat parameters:
 
 ```text
+/shipyard --dry-run
 /shipyard --init --dry-run
 /shipyard --init
 /shipyard --implement sonnet:medium --code-review opus:high
@@ -91,7 +92,7 @@ Requested settings are never reported as effective unless the host confirms them
 The skill can install nine named roles for Codex and Claude Code, plus a `chief-of-staff` launcher. This is an explicit setup step; loading the skill never registers roles or starts a scheduler. The role templates point at user-global skill paths, so install the skill directly and with **Global** scope rather than through the Claude plugin, then preview and apply:
 
 ```bash
-python3 ~/.agents/skills/shipyard/scripts/install_clients.py --client both
+python3 ~/.agents/skills/shipyard/scripts/install_clients.py --client both --dry-run
 python3 ~/.agents/skills/shipyard/scripts/install_clients.py --client both --apply
 ```
 
@@ -103,7 +104,7 @@ For Claude only, run the script from `~/.claude/skills/shipyard` with `--client 
 python3 /path/to/shipyard/scripts/cleanup_merged.py --repo owner/repo --pr 123 --released --apply
 ```
 
-Omit `--apply` for a read-only preview. It needs Python 3, Git and an authenticated `gh`. The helper checks that the PR was merged in the same repository, protects the default branch and common long-lived names, skips any checked-out worktree, and requires the local and remote branch to match the merged PR's exact head. `--released` is your assertion that no worker still owns the branch.
+Use `--dry-run` instead of the write flag for a read-only preview. It needs Python 3, Git and an authenticated `gh`. The helper checks that the PR was merged in the same repository, protects the default branch and common long-lived names, skips any checked-out worktree, and requires the local and remote branch to match the merged PR's exact head. `--released` is your assertion that no worker still owns the branch.
 
 ## Where things live
 
