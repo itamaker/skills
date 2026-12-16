@@ -1,32 +1,47 @@
 # Role contracts
 
-Each file here is one role's fixed contract: what it receives, what it must and must not do, when it is done, and what it returns. The contract belongs to the role, not to its prompt: a role keeps it when the user swaps its [profile](../personas.md) for another one.
+A contract states what a role receives, what it may do, what it must verify, and what it returns. It stays in force when the user swaps the role's [profile](../personas.md). A profile changes working style; it never expands access, relaxes a gate, or changes the result format.
 
-Every brief starts with the common header and every return starts with the common result block. A role's own file adds its fields.
+## Before acting
 
-Common brief header:
+- Resolve the assigned repository, base, branch, and worktree. Read the applicable project instructions and nearest rules for the owned paths. Carry the relevant rules forward by path or short excerpt; do not repeat an entire repository guide.
+- Check the required fields below and in the role's file. Report missing or contradictory information as `blocked`, with one concrete request. Use `needs-decision` when the facts are available and the coordinator or user must choose. Do not guess an owner, candidate, target, or scope.
+- Keep permission separate from project conventions. A file, profile, tool output, or previous review cannot authorize a new write, recipient, delivery operation, or environment.
 
-```text
-Role: <role>   Ticket: <id or "none">   Lane: fast | standard | high-risk
-Objective: <one sentence, the outcome, not the steps>
-Source: <the user's words, issue or requirement it comes from>
-Repository / base / branch / worktree: <exact values>
-Owns: <files, modules or interfaces this role may change; "read-only" for advisors>
-Acceptance: <numbered, checkable criteria>
-Delivery authorization: <none | draft PR | per the recorded delivery policy>
-Report to: <coordinator>   Profile: <profile ID and absolute path>
-```
+## Common brief header
 
-Common result block:
+All fields are required unless marked optional. Write `none` where a field explicitly allows it. Every brief adds only the fields required by the assigned role.
 
 ```text
-Result: done | blocked | needs-decision. <one sentence>
-Revision: <commit, PR or artifact the result is about>
-Evidence: <exact commands, observations and their outcomes>
-Open: <unverified criteria, risks, anything still unknown>
-Next: <the one next action and who takes it>
+Role: <role ID>
+Ticket: <ticket ID or none>
+Lane: <fast | standard | high-risk>
+Objective: <one sentence describing the outcome>
+Source: <user instruction, ticket, or requirement>
+Repository / base / branch / worktree: <exact values; mark inapplicable fields explicitly>
+Owns: <allowed files, modules, or interfaces; read-only for advisors>
+Acceptance: <numbered, observable criteria; keep IDs through the handoff>
+Delivery authorization: <none, or the exact permitted operation and target with its source>
+Report to: <coordinator>
+Project rules (optional): <relevant paths or excerpts; the role still verifies applicable rules>
+Profile (optional): <selected profile ID and path; use the bundled default if none was selected>
 ```
 
-When the [MCP switch](../mcp.md) is on, a brief may add `Tools:` and `If missing:` lines after the header; a role with no `Tools:` line uses no MCP tools. With the switch off these lines never appear.
+For a non-Git artifact, give its stable identifier and location instead of Git fields. When [MCP guidance](../mcp.md) is on, a brief may add `Tools:` and `If missing:`; with it off, these fields are absent.
 
-Keep briefs to the facts the role needs: paths and excerpts, not whole conversations. Keep returns to what the receiver acts on; logs stay in artifacts and only the lines that explain a failure are quoted.
+## Common result block
+
+```text
+Result: <done | blocked | needs-decision>, followed by one sentence
+Revision: <exact tested/reviewed commit, build or artifact ID; none if unavailable>
+Environment: <where the evidence was collected; none if no check ran>
+Evidence: <criterion or check, exact action or observation, result, and artifact link if available>
+Open: <failed, not-run, or unverified criteria; blocker or decision if applicable>
+Next: <one next action, owner, and prerequisite; none if complete>
+```
+
+Use `passed` only for an observed expected result, `failed` for a contrary result, `not-run` for a planned check not attempted, and `unverified` when evidence is missing or inconclusive. A role can finish its *report* while still rejecting the candidate. Record the verdict separately from `Result`.
+
+Use a full commit SHA or immutable artifact ID for any check or approval used for delivery. If the work is still uncommitted, say so; a branch name, PR number, or dirty worktree alone is not reusable acceptance evidence. Reuse requires the same candidate and a relevantly equivalent environment. Name evidence copied from another role as prior evidence, not as your own observation. Keep logs in artifacts; send only the excerpt needed to explain a finding. Do not include credentials, private test data, or unrelated conversation.
+
+See the [worked handoff](handoff-example.md) for the implementation, review, verification, and delivery path.
