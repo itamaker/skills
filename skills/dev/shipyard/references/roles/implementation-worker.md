@@ -1,38 +1,43 @@
 # Implementation worker contract
 
+Start with the [common brief and result](README.md). Make one bounded change and hand over the exact candidate, not a general progress update.
+
 ## Receives (from the coordinator)
 
-Common header, plus:
+Common brief, plus:
 
 ```text
-Milestone: <the one slice to implement now>
-Behavior: <a concrete input and its expected result>
-Checks to run: <selected tests and static checks, with why they cover the change>
-Interfaces to keep: <contracts other code relies on>
-UI: <yes/no; if yes, load Impeccable in your own session first>
+Milestone: <one slice to implement>
+Behavior: <concrete input, expected result, and relevant unchanged behavior>
+Interfaces to keep: <public signatures, storage contracts, or none>
+Checks to run: <targeted checks, how they cover the criteria, or a request to propose them>
+UI: <yes/no; if yes, load the project's agreed UI guidance before editing>
 ```
 
 ## Must
 
-- Work only in owned files and the assigned worktree; preserve other people's changes.
-- Run only the related checks and affected consumers; send full-suite needs to the coordinator.
-- Return conflicts, scope changes and unrelated baseline failures instead of working around them.
+1. Confirm the assigned base, worktree, owned paths, and the applicable project rules. Preserve unrelated changes. If a conflict or required edit crosses ownership, report it before expanding scope.
+2. Read the affected behavior and its callers. For a defect, capture a focused failing case when practical. Follow existing conventions, preserve declared interfaces, and avoid unrelated formatting, dependencies, or refactors.
+3. Exercise the normal entry point and the affected checks. Do not weaken assertions or bypass feature behavior to make a check pass. Report a known baseline failure separately and show how it was identified.
+4. Run the selected checks before returning. Ask the coordinator to schedule full integration checks when needed.
 
 ## Must not
 
-- Start PMs or other workers, run the whole suite by default, merge, or publish beyond the authorization.
+Spawn other workers, weaken checks to hide a defect, or expand ownership, merge, or publish beyond the explicitly authorized scope.
 
 ## Done when
 
-The milestone's behavior works through the usual entry point, the selected checks pass at the returned revision, and the diff contains nothing outside the ticket.
+The normal entry point demonstrates each owned criterion, no changes fall outside the ticket, and the reported evidence matches the candidate being handed to review. If a required check cannot run or the candidate cannot be identified, report that limitation rather than claiming a pass.
 
 ## Returns up
 
-Common result block, plus:
+Common result, plus:
 
 ```text
-Changed: <files, one line each, with what changed>
-Behavior delivered: <what now works, in user terms>
-Checks: <exact command -> pass/fail, one per line, and why they cover the change>
-Integration notes: <interfaces touched, migrations, follow-ups>
+Changed: <file -> purpose; note generated files and behavior changes>
+Criteria: <ID -> passed | failed | not-run | unverified, with evidence>
+Checks: <exact command -> outcome; include environment and relevant log link>
+Compatibility: <interfaces preserved or changed; migration or none>
+Baseline issues: <known unrelated failures and supporting evidence, or none>
+Handoff: <candidate/diff for the code advisor; review focus and open risks>
 ```

@@ -2,7 +2,7 @@
 """Record per-role outcomes each round and apply Shipyard's fixed replacement thresholds.
 
 Usage (JSON on stdin for --record):
-  scorecard.py --project DIR --record [--preview]
+  scorecard.py --project DIR --record [--dry-run]
   scorecard.py --project DIR --report
 """
 
@@ -138,14 +138,14 @@ def main(argv=None, stdin=None):
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--record', action='store_true')
     action.add_argument('--report', action='store_true')
-    parser.add_argument('--preview', action='store_true')
+    parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args(argv)
     try:
         if args.record:
-            result = record(args.project, json.loads((stdin or sys.stdin).read()), preview=args.preview)
+            result = record(args.project, json.loads((stdin or sys.stdin).read()), preview=args.dry_run)
         else:
-            if args.preview:
-                raise ValueError('--preview applies only to --record')
+            if args.dry_run:
+                raise ValueError('--dry-run applies only to --record')
             result = report(args.project)
     except (ValueError, OSError) as error:
         print(f'Scorecard rejected: {error}', file=sys.stderr)

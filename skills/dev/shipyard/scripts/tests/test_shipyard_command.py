@@ -58,7 +58,7 @@ class ShipyardCommandTests(unittest.TestCase):
         self.assertEqual(len(list(self.settings.parent.glob('*.backup-*'))), 1)
 
     def test_preview_and_config_are_read_only_and_auto_is_not_guessed(self):
-        preview = self.call('--implement', 'sonnet:medium', '--preview')
+        preview = self.call('--implement', 'sonnet:medium', '--dry-run')
         self.assertFalse(preview['applied'])
         self.assertFalse(self.settings.parent.exists())
         result = self.call('--config')
@@ -123,7 +123,7 @@ class ShipyardCommandTests(unittest.TestCase):
         self.assertEqual(result['mode'], 'next_override_intent')
         self.assertEqual(result['operations'][0]['role'], 'verify-worker')
         self.assertTrue(result['record'])
-        preview = self.call('--task', '--implement', 'sonnet:medium', '--preview')
+        preview = self.call('--task', '--implement', 'sonnet:medium', '--dry-run')
         self.assertFalse(preview['record'])
         reset = self.call('--next', '--reset', 'all')
         self.assertTrue(all(op['action'] == 'reset' for op in reset['operations']))
@@ -144,7 +144,7 @@ class ShipyardCommandTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             command.handle(['--input-json'], input_text=json.dumps(payload), cwd=self.project)
         self.assertFalse(marker.exists())
-        payload['arguments'] = '--implement sonnet:medium --preview'
+        payload['arguments'] = '--implement sonnet:medium --dry-run'
         result = command.handle(['--input-json'], input_text=json.dumps(payload), cwd=self.project)
         self.assertTrue(result['preview'])
         self.assertFalse(self.settings.parent.exists())
@@ -167,6 +167,20 @@ class ShipyardCommandTests(unittest.TestCase):
         for target in command.TARGETS:
             self.assertIn(f'--{target}', result['text'])
         self.assertEqual(backend.mock_calls, [])
+
+    def test_help_puts_everyday_commands_before_advanced_options(self):
+        text = command.handle(['--help'])['text']
+        sections = ['Everyday commands:', 'Advanced: models and scope:',
+                    'Advanced: maintenance previews:', 'Advanced: role profiles and MCP:']
+        self.assertEqual([text.index(section) for section in sections],
+                         sorted(text.index(section) for section in sections))
+        everyday = text.split(sections[0], 1)[1].split(sections[1], 1)[0]
+        for option in ('--init', '--dry-run', '--config'):
+            self.assertIn(option, everyday)
+        for option in ('--user-config', '--trust-project'):
+            self.assertNotIn(option, text)
+        self.assertNotRegex(text, r'--preview(?=\s|$)')
+        self.assertIn('bare Shipyard delivery request', text)
 
     def test_direct_cli_fails_cleanly_outside_git_without_explicit_project(self):
         result = subprocess.run([sys.executable, str(SKILL / 'scripts/shipyard.py'),

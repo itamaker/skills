@@ -157,7 +157,7 @@ def handle(args):
     storage.require(args.persona_create is not None or (args.name is None and args.traits is None),
                     '--name and --traits require --persona-create')
     storage.require(not args.preview or args.persona is not None or args.persona_reset is not None
-                    or args.persona_create is not None, '--preview requires a persona mutation')
+                    or args.persona_create is not None, '--dry-run requires a persona mutation')
     role, identity = None, None
     if args.persona is not None:
         role, separator, identity = args.persona.partition(':')

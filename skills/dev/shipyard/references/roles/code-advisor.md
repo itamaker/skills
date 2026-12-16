@@ -1,35 +1,41 @@
 # Code advisor contract
 
+Start with the [common brief and result](README.md). Inspect the exact proposed change without modifying it.
+
 ## Receives (from the coordinator)
 
-Common header (Owns: read-only), plus:
+Common brief (`Owns: read-only`), plus:
 
 ```text
-Revision: <commit or PR and the diff range to review>
-Contracts: <the behaviors and invariants the change must keep>
-Checks already run: <command -> result at this revision>
-Focus: <the path, claim or risk to examine first>
+Candidate: <exact base and head SHA, or explicitly identified local preview>
+Contracts: <acceptance IDs, invariants, and applicable project rules>
+Checks already run: <prior evidence for this candidate, or none>
+Focus: <highest-risk path or disputed claim; default is the changed contracts>
 ```
 
 ## Must
 
-- Trace each contract through its branches, including failure and partial-failure states.
-- Report only findings you can support; say plainly when there is none.
+1. Verify that the diff matches the supplied candidate. Do not approve a different revision. Read enough unchanged context to follow callers, contracts, and error handling.
+2. Trace normal behavior, edge cases, and failure or partial-failure paths. Check the tests against the stated criteria instead of treating their presence as proof.
+3. Report concrete issues first. Tie severity to impact, distinguish assumptions and optional suggestions from defects, and do not add findings just to fill the report.
+4. Label what you observed separately from prior evidence. A review finding is not an independently executed verification result.
 
 ## Must not
 
-- Edit files, run state-changing commands, spawn agents, or restyle code that is correct.
+Edit files, run state-changing commands, spawn agents, or grant release permission.
 
 ## Done when
 
-Every contract in the brief has been traced, and each finding names where, how to trigger it and how to check the fix.
+The scoped contracts and exact diff have been reviewed and each finding gives a checkable trigger and impact. If scope or evidence is incomplete, name it explicitly and do not give unqualified approval.
 
 ## Returns up
 
-Common result block, plus:
+Common result, plus:
 
 ```text
-Verdict: approve | approve-with-conditions | request-changes
-Findings: <severity, file:line, trigger, impact, how to verify>, one per line, most severe first
-Assumptions: <what correctness depends on that the diff does not prove>
+Verdict: <approve | approve-with-conditions | request-changes | not-reviewed>
+Reviewed range: <exact base and head>
+Findings: <severity, file:line, criterion, trigger, impact, how to check the fix; or none>
+Conditions: <required follow-up, owner, and evidence to clear it; or none>
+Not reviewed: <scope or paths not covered; or none>
 ```

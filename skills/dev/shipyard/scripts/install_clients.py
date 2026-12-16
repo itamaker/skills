@@ -252,8 +252,11 @@ def main():
     parser.add_argument('--home', type=Path, default=Path.home())
     parser.add_argument('--tier', choices=('inherit', 'economy', 'balanced', 'deep'), default='inherit', help='Optional next-session preset; inherit leaves per-task overrides available')
     parser.add_argument('--policy', type=Path, help='Custom model policy for an explicit preset')
-    parser.add_argument('--apply', action='store_true', help='Write selected assets; default only previews')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--dry-run', action='store_true', help='Show the plan without making changes (default)')
+    mode.add_argument('--apply', action='store_true', help='Write selected assets; default only previews')
     args = parser.parse_args()
+    del args.dry_run  # Both the explicit flag and the default leave apply false.
     try:
         print('\n'.join(install(Path(__file__).resolve().parents[1], **vars(args))))
     except (InstallError, OSError, ValueError) as exc:

@@ -24,7 +24,7 @@ python3 /path/to/shipyard/scripts/scorecard.py --project /authorized/repo --reco
 python3 /path/to/shipyard/scripts/scorecard.py --project /authorized/repo --report
 ```
 
-`--record` takes one record or a list on stdin, validates all of them and appends them to `.shipyard/scorecard.jsonl` in the project; an invalid record writes nothing, and `--preview` only validates. `--report` reads the file and applies the thresholds.
+`--record` takes one record or a list on stdin, validates all of them and appends them to `.shipyard/scorecard.jsonl` in the project; an invalid record writes nothing, and `--dry-run` only validates. `--report` reads the file and applies the thresholds.
 
 ## Score and thresholds
 

@@ -13,8 +13,8 @@ class CleanupError(Exception):
     pass
 
 
-def run(argv):
-    result = subprocess.run(argv, text=True, capture_output=True)
+def run(argv, cwd=None):
+    result = subprocess.run(argv, text=True, capture_output=True, cwd=cwd)
     if result.returncode:
         raise CleanupError(f"{' '.join(argv[:3])}: {result.stderr.strip()}")
     return result.stdout.strip()
@@ -25,30 +25,45 @@ def github_repo(url):
         path = url[len('git@github.com:'):]
     else:
         parsed = urlparse(url)
-        if parsed.scheme not in ('https', 'ssh') or parsed.hostname != 'github.com':
+        if (parsed.scheme not in ('https', 'ssh') or parsed.hostname != 'github.com'
+                or parsed.port not in (None, {'https': 443, 'ssh': 22}.get(parsed.scheme))):
             raise CleanupError('Remote must be a GitHub HTTPS or SSH URL')
         path = parsed.path.lstrip('/')
     if path.endswith('.git'):
         path = path[:-4]
-    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', path):
+    if (not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', path)
+            or any(part in ('.', '..') for part in path.split('/'))):
         raise CleanupError('Invalid GitHub repository URL')
     return path.casefold()
 
 
-def cleanup(repo, pr, remote='origin', apply=False, released=False, execute=run):
-    """Validate provenance, then use per-ref compare-and-delete operations."""
-    if not released:
-        raise CleanupError('--released is required: coordinator must release all task/session claims')
-    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
-        raise CleanupError('--repo must be owner/name')
-    if not isinstance(pr, int) or pr < 1 or remote.startswith('-'):
-        raise CleanupError('Invalid PR number or remote name')
-    expected_repo = repo.casefold()
-    # Check both URLs: a pushurl can point elsewhere even when fetch uses origin.
+def remote_repository(remote, execute):
+    """Bind the preview and optional deletion to a single GitHub repository."""
+    repositories = []
     for mode in ([], ['--push']):
         urls = execute(['git', 'remote', 'get-url', *mode, '--all', remote]).splitlines()
-        if len(urls) != 1 or github_repo(urls[0]) != expected_repo:
-            raise CleanupError('Fetch/push remote must uniquely match --repo')
+        if len(urls) != 1:
+            raise CleanupError('Fetch/push remote must uniquely match one GitHub repository')
+        repositories.append(github_repo(urls[0]))
+    if repositories[0] != repositories[1]:
+        raise CleanupError('Fetch and push remotes must match the same GitHub repository')
+    return repositories[0]
+
+
+def cleanup(repo, pr, remote='origin', apply=False, released=False, execute=run):
+    """Validate provenance, then use per-ref compare-and-delete operations."""
+    if apply and not released:
+        raise CleanupError('--released is required: coordinator must release all task/session claims')
+    if apply and repo is None:
+        raise CleanupError('--repo is required when deleting')
+    if repo is not None and not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
+        raise CleanupError('--repo must be owner/name')
+    if type(pr) is not int or pr < 1 or not remote or remote.startswith('-'):
+        raise CleanupError('Invalid PR number or remote name')
+    expected_repo = remote_repository(remote, execute)
+    if repo is not None and repo.casefold() != expected_repo:
+        raise CleanupError('Fetch/push remote must uniquely match --repo')
+    repo = repo or expected_repo
     def api(endpoint):
         return json.loads(execute(['gh', 'api', '--hostname', 'github.com', endpoint]))
 
@@ -103,6 +118,9 @@ def cleanup(repo, pr, remote='origin', apply=False, released=False, execute=run)
         return f'Already absent: {branch}'
     if not apply:
         targets = '/'.join(name for name, exists in [('local', local), ('remote', remote_rows)] if exists)
+        if not released:
+            return (f'Dry run: {targets} {branch} at {sha} passed the Git and PR checks; '
+                    'deletion remains blocked until all task/session claims are released.')
         return f'Dry run: delete {targets} {branch} at {sha}'
     # Delete remote first: a failed lease must preserve the local recovery ref.
     if remote_rows:
@@ -124,12 +142,15 @@ def cleanup(repo, pr, remote='origin', apply=False, released=False, execute=run)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--repo', required=True, help='GitHub owner/name matching the Git remote')
+    parser.add_argument('--repo', help='GitHub owner/name matching the remote (required for deletion)')
     parser.add_argument('--pr', required=True, type=int)
     parser.add_argument('--remote', default='origin')
-    parser.add_argument('--released', action='store_true', help='Coordinator confirms no live task/session claims this branch')
-    parser.add_argument('--apply', action='store_true', help='Perform deletion; default is a read-only dry run')
+    parser.add_argument('--released', action='store_true', help='Confirm no live task/session claims this branch (required for deletion)')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--dry-run', action='store_true', help='Show the plan without making changes (default)')
+    mode.add_argument('--apply', action='store_true', help='Perform deletion; default is a read-only dry run')
     args = parser.parse_args()
+    del args.dry_run  # Both the explicit flag and the default leave apply false.
     try:
         print(cleanup(**vars(args)))
     except (CleanupError, KeyError, TypeError, ValueError, AttributeError, OSError) as exc:

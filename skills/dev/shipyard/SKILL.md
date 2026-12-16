@@ -1,6 +1,6 @@
 ---
 name: shipyard
-description: Coordinate agent development across Codex and Claude Code, with parallel workers, reviews, merge and dev deploy. Use when planning or delegating development, running parallel workers, setting stage models, delivering or deploying PRs, or cleaning up merged branches.
+description: Coordinate agent development across Codex and Claude Code, with parallel workers, reviews, merge and dev deploy. Use when initializing a project, planning or delegating development, running parallel workers, setting stage models, delivering or deploying PRs, or cleaning up merged branches.
 ---
 
 # Shipyard
@@ -9,12 +9,16 @@ The main conversation owns the user's goal, priorities, integration, and final a
 
 If the text after the skill name (`/shipyard`, `/itamaker-skills:shipyard` in the Claude plugin, or `$shipyard`) begins with `--`, follow [commands.md](references/commands.md) first and pass the literal arguments to the flat-parameter helper. Do not reinterpret malformed flags as natural language or interpolate them into shell code. With nothing after the skill name, ship the current changes: follow [ship the current changes](references/delivery.md#ship-the-current-changes). With `web` after it, open the live flow chart: follow [web.md](references/web.md). Natural-language requests remain available.
 
+`--dry-run` alone previews delivery. `--cleanup` and `--preview-role-setup` are always previews, with or without `--dry-run`. Report the plan or the blocker and stop; never continue to delivery, deletion, or installation.
+
+`--init` is a standalone project setup command, not a delivery round. Report its project and role findings, then stop without starting any roles or running tests. `--init --dry-run` writes nothing.
+
 ## Entry checklist
 
 Copying the skill into a repository is not using it. When you coordinate development under Shipyard, do these before the first edit of a round, and say in one line which ones apply:
 
 1. Read your lessons file and load your role's stage prompt (below). The coordinator also checks the MCP switch (`/shipyard --mcp status`, off unless set) and writes its line into the round note.
-2. Read the project's [delivery policy](references/delivery.md#standing-delivery-policy). Where the user has set none, ask once for the targets you will deliver to, record their answer, and do not ask again.
+2. If present, use `.shipyard/project.json` to orient yourself: verify its cited files and consult its `suggested_roles` and owner-confirmed role overrides without changing lane gates or authorization. Read the project's [delivery policy](references/delivery.md#standing-delivery-policy). Where the user has set none, ask once for the targets you will deliver to, record their answer, and do not ask again.
 3. Put each change in a lane (below). The lane sets its gates; record a skipped gate only when the lane calls for it.
 4. For more than one ticket in flight, keep a ticket board (the project's task record) with each ticket's state. A single fast-lane change needs no board beyond its PR.
 5. Brief each worker with its role's contract template; a worker does not inherit rules from this conversation.
@@ -34,7 +38,7 @@ A round ends only when its tickets are done, blocked on something only the user 
 ## Load only your path
 
 - **Role prompt:** at entry, load your role's stage prompt as [personas.md](references/personas.md) says. The primary conversation uses `chief-of-staff`; resolve the assigned role again for a new invocation.
-- **Role contract:** at entry, read the [common brief and result format](references/roles/README.md) and your role's `references/roles/<role>.md`: what you receive, must and must not do, when you are done, and what you return. The coordinator also reads the contract of each role it briefs, and fills that role's Receives template.
+- **Role contract:** at entry, read the [common brief and result format](references/roles/README.md) and your role's `references/roles/<role>.md`: required fields, project rules, authorized scope, evidence, and what you return. The coordinator also reads the contract of each role it briefs, and fills that role's Receives template.
 - **Lessons:** at entry, read your own `references/lessons/<role>.md` (for example [lessons/chief-of-staff.md](references/lessons/chief-of-staff.md)). The coordinator also reads the lessons of each role it staffs this round; a fast-lane change needs only its own.
 - **Run log:** the coordinator records each round, ticket and role step with `scripts/run_log.py --emit` ([web.md](references/web.md#run-log)); it feeds `/shipyard web`. Answer any `pending_commands` the call returns before the next dispatch ([commands from the page](references/web.md#commands-from-the-page)). A fast-lane change logs its ticket and its end.
 - **Coordinator / PM:** read [coordination.md](references/coordination.md) for dispatch, exclusive ownership, milestones, and recovery; a fast-lane change skips it. Read [verification.md](references/verification.md) when defining checks or accepting a revision.

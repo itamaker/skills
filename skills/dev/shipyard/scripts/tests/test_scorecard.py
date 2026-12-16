@@ -69,13 +69,13 @@ class ScorecardTests(unittest.TestCase):
         self.assertFalse(scorecard.path_for(self.project).exists())
 
     def test_preview_validates_without_writing_and_cli_reports(self):
-        self.assertEqual(self.run_cli('--record', '--preview', stdin=json.dumps(outcome())), 0)
+        self.assertEqual(self.run_cli('--record', '--dry-run', stdin=json.dumps(outcome())), 0)
         self.assertFalse(scorecard.path_for(self.project).exists())
         self.assertEqual(self.run_cli('--record', stdin=json.dumps([outcome(), outcome(role='verify-worker')])), 0)
         lines = scorecard.path_for(self.project).read_text().splitlines()
         self.assertEqual(len(lines), 2)
         self.assertEqual(self.run_cli('--report'), 0)
-        self.assertEqual(self.run_cli('--report', '--preview'), 1)
+        self.assertEqual(self.run_cli('--report', '--dry-run'), 1)
         self.assertEqual(self.run_cli('--record', stdin='{not json'), 1)
 
 
