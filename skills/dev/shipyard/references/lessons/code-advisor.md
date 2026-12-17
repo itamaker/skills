@@ -48,6 +48,9 @@ lessons:
   - id: ca-016
     added: 2026-12-18
     status: active
+  - id: ca-017
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -167,3 +170,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Redaction is applied per command name while credential-bearing fields (configured parameter maps, full URLs, raw config lines, schema defaults) ride along in payloads the lane did not create, so several surfaces print secrets verbatim despite a redaction commit. Separately, a cap test whose fixture never satisfies the exact-match predicate gating insertion (name mismatch, wrong error shape) stores nothing and passes `size <= cap` vacuously, leaving the cap branch unexercised.
 - Do instead: Enumerate every field of every payload a new surface renders and classify it (strip wholesale, redact strings recursively incl. keys/array scalars, explicit-content exception documented); require tests per surface in every rendering mode. For cap tests, verify the fixture satisfies the insertion predicate and assert exact final size/lookup counts, not just an upper bound.
 - Why: Secrets leak through inherited payloads, not new code; and an upper-bound assertion over an empty store proves nothing.
+
+## [ca-017] In separator-ambiguity scrubbing, every stop/preserve heuristic is a leak surface
+
+- Trigger: Reviewing a scrubber that must guess where a credential ends in separator-ambiguous text (commas/spaces inside values, nested forms, continuation tails) and keeps some tails visible as legitimate fields.
+- Pattern: Each preserve heuristic (closing punctuation ends continuation, equals-sign aborts lookahead, uppercase token reads as a field, known-field stop) protects a legitimate shape at the cost of leaking a credential tail spelled to satisfy it; rounds of review find one heuristic at a time, and undocumented ones read as oversights rather than tradeoffs.
+- Do instead: Inventory every stop/preserve heuristic in the diff; for each, demand either removal (over-redact, per the stated preference), narrowing to the legitimate form exactly, or a documented residual with a concrete leaking input pinned in tests. Probe tails crafted to satisfy each heuristic.
+- Why: A heuristic that decides "this tail is safe to print" is a security decision; unenumerated, it is an unreviewed one.

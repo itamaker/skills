@@ -213,6 +213,15 @@ lessons:
   - id: iw-071
     added: 2026-12-18
     status: active
+  - id: iw-072
+    added: 2026-12-18
+    status: active
+  - id: iw-073
+    added: 2026-12-18
+    status: active
+  - id: iw-074
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -717,3 +726,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Capping depth in the evaluator for the obvious construct only: a self-referential construct of another type recurses past the cap and stack-overflows, and the linter, having no cap at all, hangs or crashes on input the evaluator would have rejected.
 - Do instead: Inventory every construct that can recurse and every traversal that walks the structure; apply the same depth budget in all of them, counting every recursive step regardless of construct type. Test each construct self-referentially and mutually, in each traversal, asserting a clean depth error instead of a crash.
 - Why: A cap that guards one construct or one traversal is a suggestion; hostile or accidental self-reference will find the unguarded path.
+
+## [iw-072] Whole-value masking must be uniform across scheme, separator, and quoting variants
+
+- Trigger: Masking a credential-bearing field whose value has structure (an auth scheme word, a parameter list, quoted forms, two separator spellings).
+- Pattern: Special-casing the common form to mask less (scheme word kept, one token consumed; colon form masked whole but equals form single-token; quoted value bypassing whole-list masking; comma stopping the value). Every variant that masks less reopens the tail, and review rounds find them one at a time. The same applies to key spellings: a key matched as sensitive but not dispatched to the whole-value family masks the scheme word as its value and prints the credential after it.
+- Do instead: Decide masking by value class, not by surface form: if any form of the field needs whole-value consumption, all forms (scheme, separator, quoting, key spelling) consume whole, with only a closed, enumerated set of safe prefixes (e.g. a known scheme word from the full registry) kept visible. Probe the cross product of key spellings x separators x quoting x value shapes in one table test.
+- Why: Variants are not separate features; they are the same secret wearing different syntax, and the weakest variant is the real policy.
+
+## [iw-073] Per-token lookahead over unbounded raw text needs a linear-time proof or a length cap
+
+- Trigger: A scrubber, parser, or matcher that, for each token in raw input, scans ahead to find a delimiter, stop field, or matching marker.
+- Pattern: The lookahead rescans to end-of-line per token, so crafted input (thousands of short colon tokens, header-dense text) makes the pass quadratic; the scrub runs before the message is length-bounded, so one hostile line stalls logging or diagnostics for minutes. A string conversion inside the per-position prefix check is the same bug in disguise.
+- Do instead: Precompute next-marker positions in one right-to-left pass (or memoize), compare bytes in place, cap token scans, and pin with a long-input test whose bound the quadratic version would blow by orders of magnitude. Bound raw text before scrubbing where the surface allows it.
+- Why: Correctness fixes that add lookahead silently trade a leak for a denial of service on the same untrusted input.
+
+## [iw-074] Floor-at-zero on a shared counter is not fail-closed unless release is gated on the owner's count
+
+- Trigger: A shared budget or semaphore with per-tenant accounting, where release decrements global counters with a zero floor as the defensive guard.
+- Pattern: An extra or mismatched release decrements the global counter whenever it is positive, stealing another tenant's slot; the cap is then exceeded with multiple tenants, while the defensive test only double-releases in an empty system and passes.
+- Do instead: Gate each global decrement on the releasing owner's own counter being positive, keeping the invariant global == sum of owner counts under any release pattern. Test double release with a second tenant holding state, asserting the cap and the other tenant's accounting survive.
+- Why: A floor protects the counter's sign, not its meaning; ownership is what makes release fail-closed.
