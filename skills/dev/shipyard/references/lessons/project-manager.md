@@ -51,6 +51,9 @@ lessons:
   - id: pm-017
     added: 2026-12-17
     status: active
+  - id: pm-018
+    added: 2026-12-17
+    status: active
 ---
 
 # Project-manager lessons
@@ -176,3 +179,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Code merges cleanly because the lanes touched disjoint files, but the shared documentation surface conflicts — each lane rewrote the same paragraph/row from the same base. Resolving by taking either side silently drops the other lane's documented behaviour (or resurrects a refusal wording the other lane deliberately replaced), and no test catches prose loss.
 - Do instead: Resolve prose conflicts by union: keep each lane's new facts, and where both edited the same sentence, take the newer semantics from the lane that changed the behaviour. Then re-read the merged paragraph as a whole for coherence, and run the affected packages' tests on main before shipping. Note the manual resolution in the round record so the next audit knows the paragraph was hand-merged.
 - Why: Documentation of a shared surface is shared state; parallel lanes serialize through it even when their code never meets, and conflict resolution is a semantic merge, not a pick-one.
+
+## [pm-018] Blind version-bump replacement rewrites historical version mentions; diff size vs last bump is the tell
+
+- Trigger: Bumping a release version by search-replacing the old version string across the known version-bearing files.
+- Pattern: The same files also carry historical annotations (a feature note naming the release it landed in) recording when something landed. A blanket replace silently rewrites history to the new version, and nothing fails — tests assert only current-version references. It recurs because each bump starts from the file list, not from reading the hunks.
+- Do instead: After replacing, read every hunk, and compare the diff stat against the previous bump commit: identical file set with a larger line count means a historical mention (or a genuinely new current reference) was caught — adjudicate each extra hunk and restore historical annotations. Grep the whole tree for the old version first and classify hits (current reference vs history vs artifact) before touching anything; only the current-reference files go in the replace list.
+- Why: Version strings are both state and history; the replace cannot tell them apart, but the previous bump's diff shape can.

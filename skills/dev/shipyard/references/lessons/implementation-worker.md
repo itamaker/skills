@@ -165,6 +165,9 @@ lessons:
   - id: iw-055
     added: 2026-12-17
     status: active
+  - id: iw-056
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -556,3 +559,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Retirement closes the raw transport, which unblocks the pump's read — but if the pump is instead blocked sending into a full inbox, its select waits only on inbox space and session end. Nothing in the retire path signals it, so each eviction under backpressure strands one goroutine plus its in-hand datagram, unbounded over time, invisible until session close. Tests with a draining reader never see it.
 - Do instead: Give each connection its own done channel, closed synchronously on every ending path (evict, retire, rotate, session close/fail, ended-while-dialling, and as a backstop inside the close helpers), and select on it in the delivery send. Order the retired flag before the signal so a woken pump deterministically sees retirement and does not fail the session; a non-retired wake (write-error close) should still fail the session. Regression-test with the inbox filled and the reader stopped: evict, assert the pump exits, queued items drain in order, the in-hand item drops, and the session survives for the next target. Verify test sensitivity by disabling the signal.
 - Why: A goroutine has two blocking points — reading and delivering — and teardown that only addresses one leaks under exactly the backpressure conditions eviction exists for.
+
+## [iw-056] A timer handle written by the arming goroutine and read by its own callback is a data race
+
+- Trigger: A response/idle timer stored in a struct field: one goroutine arms it (field = time.AfterFunc(...)), the callback runs a failure path that eventually stops the timer by reading the same field.
+- Pattern: Reasoning "the callback only reads an atomic flag and calls fail, so no race" misses the transitive read: fail -> close -> stopTimer loads the timer field, racing the arming store with no happens-before edge. The race is real but intermittent — the callback usually fires long after arming — so -race tests pass for months while the field access is unsynchronized. A sibling implementation may genuinely be safe (callback never reaches the stop path, pump is sole caller, goroutine start after store) and its comment then gets copied to the unsafe one.
+- Do instead: Store the timer in an atomic.Pointer (or guard with the existing mutex) whenever any path reachable from the callback can read the field; trace the callback's full call graph to the stop site before claiming safety, and write the comment from that trace, per implementation, not by analogy to a sibling. Check the fire-before-store window explicitly: if the callback can run before the store lands, the stop path sees nil but the timer already fired — safe only if nothing re-arms and the object is not yet exposed to other closers.
+- Why: Timer callbacks are concurrent with their own arming by construction; the race hides in the transitive call graph, and copied safety comments propagate the wrong conclusion.
