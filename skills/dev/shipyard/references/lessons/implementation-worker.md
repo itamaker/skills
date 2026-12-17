@@ -201,6 +201,18 @@ lessons:
   - id: iw-067
     added: 2026-12-18
     status: active
+  - id: iw-068
+    added: 2026-12-18
+    status: active
+  - id: iw-069
+    added: 2026-12-18
+    status: active
+  - id: iw-070
+    added: 2026-12-18
+    status: active
+  - id: iw-071
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -677,3 +689,31 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The interval is applied uniformly to every cached entry, so a long interval also pins a cached failure: one transient fetch error then fails open (or closed) for the full user interval instead of the short default retry window. The bug ships silently because success-path tests all pass and failure tests use default intervals.
 - Do instead: Split freshness by outcome: successes honour the per-item interval; cached failures cap at the default short window regardless of the configured interval, in every cache layer the value passes through. Pin with a fake-clock test: long interval + failed load, advance just past the default window, assert a refetch reaches the network layer.
 - Why: A refresh interval is a statement about how stale good data may be, not permission to remember a failure that long; conflating the two turns a tuning knob into an outage amplifier.
+
+## [iw-068] A duplicated redaction key set fails open; single-source it and pin the exact composition
+
+- Trigger: Two surfaces mask credential-bearing keys (diagnostics, exports, status, logs) and each keeps its own list of which key names count as sensitive.
+- Pattern: The lists drift as new credential keys are added to one surface; the weaker copy silently prints values the stronger copy masks, and no test compares the lists, so the leak is invisible until someone reads the weaker surface's output. Unlike iw-044's recognized-set drift, which misleads users, this drift leaks.
+- Do instead: Define the sensitive-key set once in the canonical package both surfaces already depend on; a surface needing extra keys declares them as documented extras layered on the canonical set, never as a forked copy. Pin with a parity test asserting each surface's effective set equals canonical-plus-its-documented-extras exactly, so adding a key anywhere without updating the pin fails loudly.
+- Why: For a security list, the weakest copy is the real policy; duplication guarantees eventual divergence, and divergence here is a leak, not a cosmetic mismatch.
+
+## [iw-069] Enumerate a scrubber's full boundary character class up front; probe every character
+
+- Trigger: Writing or fixing a text scrubber that masks credential values in free-form text (URLs, query strings, config lines, log lines) by matching key names at token boundaries.
+- Pattern: Fixing only the leak class the reviewer just demonstrated — quoted values, then suffix boundaries, then escaped quotes, then one delimiter at a time — so each review round probes the same boundary principle against the next character and finds another leak.
+- Do instead: Before fixing, enumerate the full class of characters that can precede, follow, or delimit a credential token in the formats you accept (whitespace, quotes and escaped quotes, separators, brackets, parentheses, punctuation), decide the boundary rule for the whole class, and write a probe test crossing every character in the class with a credential tail, asserting the value never survives.
+- Why: Boundary rules are a property of a character class, not of individual characters; instance-by-instance fixes just schedule the next review round.
+
+## [iw-070] A summary embedding raw input needs scrubbing of the embedded text, not just its metadata
+
+- Trigger: A log line, lint summary, or diagnostic that interpolates raw user-supplied text (a config line, a query, an expression) into its message, alongside structured fields that are already redacted.
+- Pattern: Redacting the named source field and trusting the summary: credentials embedded inside the summarized text itself ride through verbatim, because the summary is derived from the raw input, not from the redacted field.
+- Do instead: Treat every interpolated value as untrusted content: run embedded raw text through the same scrubber as any other output surface, and bound its length before interpolation. Test with a credential placed inside the summarized text (not in the structured field) and assert it is absent from the rendered message.
+- Why: Redaction follows data flow, not field names; a derived string inherits the sensitivity of whatever it was derived from.
+
+## [iw-071] Recursion caps must cover every recursive construct and every traversal
+
+- Trigger: An evaluator, interpreter, or rule engine with recursive constructs (nested groups, references, includes, self-referential definitions) plus a second traversal such as a linter or validator over the same structure.
+- Pattern: Capping depth in the evaluator for the obvious construct only: a self-referential construct of another type recurses past the cap and stack-overflows, and the linter, having no cap at all, hangs or crashes on input the evaluator would have rejected.
+- Do instead: Inventory every construct that can recurse and every traversal that walks the structure; apply the same depth budget in all of them, counting every recursive step regardless of construct type. Test each construct self-referentially and mutually, in each traversal, asserting a clean depth error instead of a crash.
+- Why: A cap that guards one construct or one traversal is a suggestion; hostile or accidental self-reference will find the unguarded path.

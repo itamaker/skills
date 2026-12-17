@@ -57,6 +57,9 @@ lessons:
   - id: pm-019
     added: 2026-12-17
     status: active
+  - id: pm-020
+    added: 2026-12-18
+    status: active
 ---
 
 # Project-manager lessons
@@ -196,3 +199,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Treating the commit message as evidence the lane was reviewed and merging after a skim of the fix commit. The original conditionals, their severity, and whether the fixes match them all died with the previous coordinator; the fix commit can close the letter of a conditional while regressing the feature commit underneath.
 - Do instead: Re-review the full lane diff against main as if unreviewed, explicitly verifying each plausible conditional the fix commit claims to close. Record the fresh verdict; only a verdict you can read counts as the lane's review gate.
 - Why: Review evidence is a document, not a commit subject; inherited claims without the underlying verdict are unverified state.
+
+## [pm-020] State the worker's workspace authorization explicitly in the dispatch ticket
+
+- Trigger: Dispatching a delegated worker to create its own checkout or worktree and run build, test, and version-control commands in it.
+- Pattern: Assuming the authorization is obvious because the coordinator granted it implicitly; the worker hits a generic execution-risk prompt, or its own caution about modifying a tree it just created, stops, and the lane stalls until re-dispatched.
+- Do instead: Put the authorization in the ticket up front: which workspace the worker owns, which operations there are pre-authorized (edit, build, test, commit on its branch), and what remains out of scope. A re-dispatch after such a stop restates it rather than just saying continue.
+- Why: A delegated worker cannot see the coordinator's intent, only the ticket; unstated authorization reads as no authorization, and the stall costs a full dispatch cycle.
