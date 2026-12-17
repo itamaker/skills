@@ -156,6 +156,12 @@ lessons:
   - id: iw-052
     added: 2026-12-17
     status: active
+  - id: iw-053
+    added: 2026-12-17
+    status: active
+  - id: iw-054
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -526,3 +532,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Lookup returns a live socket, teardown interleaves and clears registrations, then the first path registers its endpoint anyway — on a dead socket. The registration persists, and after a later rebind an unsolicited datagram from that endpoint is accepted as trusted. Each path looks correct in isolation; the hole is the interleave.
 - Do instead: Perform the identity check and the registration atomically under the same lock teardown uses to clear state: register only if the socket you hold is still the current one and the session is not closed; otherwise count an error and skip both registration and send. Test the forgotten-endpoint rejection after a rebind via a different endpoint, so the old registration cannot be silently re-created by the test itself.
 - Why: Trust tables must only gain entries for the generation that is still alive; checking identity outside the teardown lock checks a world that may already be gone.
+
+## [iw-053] A capability predicate is a routing decision: refusing at open is not the same as reporting unsupported
+
+- Trigger: Adding a refusal for a configuration combination (an option the transport cannot honour) in code that has a SupportsX predicate plus a Connect/Open that can fail.
+- Pattern: The implementer makes SupportsX return false for the refused combination, reading it as honest capability reporting. But callers route on the predicate: false selects a fallback path (direct, loopback-only, next-best) while true-plus-open-failure drops the traffic fail-closed. The flip silently changes semantics for combinations that previously dropped — traffic the user configured through a proxy can leave direct, and warned refusals become silent fallback drops. Existing tests often pin only the new combination, so the regression on the old one is invisible.
+- Do instead: Before touching a capability predicate, trace every caller branch for both values and state which traffic each selects. If the safe behaviour is drop/refuse, keep the predicate true and refuse at open with a typed error; reserve false for explicit user opt-out. Pin the predicate for every affected family/combination, including pre-existing ones the change was not aimed at.
+- Why: Predicates look like metadata but act as routing; the difference between "unsupported, use fallback" and "supported, will refuse" is exactly the difference between fail-open and fail-closed.
+
+## [iw-054] Audit docs by false-claim markers, and verify every count by script
+
+- Trigger: A documentation-sync lane after several feature rounds, where the spec/README may claim implemented things are missing (or vice versa).
+- Pattern: Fixing the two known stale lines and stopping. Staleness clusters: the same era produced missing table rows, wrong counts (tools, commands, views, dataset sizes), routes added without doc rows, and honesty caveats that were true when written and false now — or still true and must be kept. Hand-counting registries miscounts.
+- Do instead: Grep the docs for false-claim markers (unimplemented, stub, not supported, TODO, and their equivalents in the doc's language) and adjudicate every hit against code with a file:line citation — fixed, or still-true and kept. Verify every numeric claim by script against the registry/source of truth (count entries, compare name sets both directions), and check route/command tables against the dispatcher, not against memory. Keep unverified-live-interop caveats unless evidence actually changed.
+- Why: Docs drift in batches, not lines; a marker sweep plus scripted counts is the only way the audit is complete rather than anecdotal, and citations keep the next audit cheap.

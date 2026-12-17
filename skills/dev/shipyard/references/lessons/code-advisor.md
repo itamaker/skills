@@ -36,6 +36,9 @@ lessons:
   - id: ca-012
     added: 2026-12-17
     status: active
+  - id: ca-013
+    added: 2026-12-17
+    status: active
 ---
 
 # Code-advisor lessons
@@ -126,3 +129,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The producer mechanics review clean — exactly-once, correct quantity, honest clock — while the system-level effect goes unexamined: consumers now trust records that can go stale, failure paths invalidate nothing, and guard rails calibrated for the empty state (sticky holds, drop thresholds, rate gates) interact to pin wrong decisions forever. The blocker lives in the composition, not in any single function.
 - Do instead: Trace one full lifecycle with the state live: record created, world changes, failure observed, next decision. Ask what invalidates, what expires, what bounds recorded values, and which consumer wins when record and live signal disagree. If invalidation is missing, require it or an explicit recorded acceptance with the consequence stated where the gap was previously documented as closed.
 - Why: Activating state is a behavior change to every consumer at once; reviewing only the new writer misses the pinning, flapping, and staleness the readers will now exhibit.
+
+## [ca-013] Review predicate flips by tracing the fallback each value selects
+
+- Trigger: A diff changes a SupportsX/capability/feature predicate's return value for some configuration combination.
+- Pattern: The change reads as honest capability reporting and reviews clean locally, while the caller treats false as "use the fallback path" and true-plus-refusal as "drop fail-closed". The regression lands on a pre-existing combination the lane was not aimed at, often with no test pinning its old predicate value, so nothing fails.
+- Do instead: For each flipped combination, trace caller branches for both predicate values and name the traffic each selects, including partial fallbacks (loopback-only direct, silent drop vs warned refusal). Check sibling precedents in the same code (malformed config, special-case refusals) for the established fail-closed convention, and require test pins for every affected family before GO.
+- Why: Capability predicates are routing decisions wearing metadata clothing; only the caller trace reveals whether a flip is honesty or a fail-open regression.
