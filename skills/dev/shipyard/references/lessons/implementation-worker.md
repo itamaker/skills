@@ -138,6 +138,15 @@ lessons:
   - id: iw-046
     added: 2026-12-17
     status: active
+  - id: iw-047
+    added: 2026-12-17
+    status: active
+  - id: iw-048
+    added: 2026-12-17
+    status: active
+  - id: iw-049
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -466,3 +475,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Checking the enabled flag under a lock, unlocking, then firing the trigger. A disable can land in the window and the work still starts after revocation — the guarantee users expect from "off" is broken by a race no sequential test sees.
 - Do instead: Run the trigger under the same lock that guards the enabled state, in every path that can fire (timer, start, settings change), so firing is atomic against revocation: either strictly before it, or never. Document the contract this imposes — trigger must be non-blocking and never re-enter the scheduler — and trace the production trigger and its callbacks to prove it. Work already started may complete; it linearized before revocation.
 - Why: "Off means off" is a linearization property, not a flag check; splitting decide and fire across a lock release makes revocation advisory.
+
+## [iw-047] Refuse oversized input before allocating sequence state or encoding
+
+- Trigger: A send/write path that allocates a sequence number, packet ID, or nonce, encodes (copies, encrypts, compresses), and only then checks the result against a size limit.
+- Pattern: The refusal happens after the expensive work and after state was consumed: a huge payload is fully copied and sealed before being rejected, and the burned sequence ID leaves a gap — or worse, tempts a retry that reuses a nonce. The limit looks enforced; the cost and the state damage are not.
+- Do instead: Compute the exact wire length up front (one shared helper, also used by any padding/overhead policy so the arithmetic cannot diverge) and refuse before allocating IDs or touching the payload. Test that refusal sends nothing, consumes no ID, and that an exact-boundary payload still fits and takes the next ID.
+- Why: Validation order is part of the contract: a refused operation should be free and leave no trace in sequence state, especially where IDs double as cryptographic nonces.
+
+## [iw-048] A new validation warning must land on every twin surface, or users get different answers
+
+- Trigger: The same check/validate operation is exposed through several surfaces — HTTP API, CLI, import path, agent-tool protocol, editor completion — often as duplicated code in different packages.
+- Pattern: A new warning or diagnostic is added to the surfaces the author touched and missed on a twin. The same input warns in one place and is silently accepted in another; users (and agents) trusting the quiet surface ship the malformed input the loud surface would have caught.
+- Do instead: When adding a diagnostic, enumerate every surface that answers the same question and add it to all of them in the same change, with a test per surface asserting the same verdict on the same input. Prefer lifting the helper somewhere all surfaces share; if duplication is the house pattern, mirror it exactly and say so.
+- Why: Parity between twin surfaces is a correctness property, not polish: whichever surface a caller uses defines what "valid" means to them.
+
+## [iw-049] Commit anti-replay state only after the packet fully validates
+
+- Trigger: Implementing a replay window, deduplication cache, or association table for authenticated datagram protocols.
+- Pattern: Recording the packet/session ID in the window as soon as it is parsed, before authentication and semantic checks pass. Forged packets then poison the window — burning IDs the legitimate sender will use, evicting real associations, or filling bounded tables with garbage that costs nothing to send.
+- Do instead: Consult the window read-only first (cheap duplicate drop), then authenticate and validate everything — tag, type, timestamp window, echoed session identifiers, address shape — and only then commit the ID and create any per-session state. Unauthenticated input must allocate nothing persistent. Test that each malformed class creates no association and that a valid packet still succeeds afterward.
+- Why: State created before authentication is an unauthenticated write primitive; ordering validation before commitment makes forgery free to drop and impossible to weaponize against the window.
