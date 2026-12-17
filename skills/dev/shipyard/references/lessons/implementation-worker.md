@@ -198,6 +198,9 @@ lessons:
   - id: iw-066
     added: 2026-12-18
     status: active
+  - id: iw-067
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -667,3 +670,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Effectiveness is judged by the parsed value (non-empty list, true boolean), so `key=` is classified inert and draws no warning, while the dial/runtime path keys on presence and silently drops the default the empty value suppressed — the exact silent-failure class the warning exists to name, and inconsistent within the same change.
 - Do instead: Parse options into (value, set) and drive both runtime defaults and dead-option warnings from the same set flag; audit every option for presence-semantics before classifying it inert, and pin empty/blank/absent as three distinct test cases with explicit expected counts.
 - Why: Presence is part of the value; judging by parsed content alone misclassifies the one case users write by accident.
+
+## [iw-067] A per-item refresh interval must not extend cached-failure freshness
+
+- Trigger: Threading a user-configured refresh interval/TTL into a cache that stores both successful loads and load failures (rule sets, remote resources, conditional fetches).
+- Pattern: The interval is applied uniformly to every cached entry, so a long interval also pins a cached failure: one transient fetch error then fails open (or closed) for the full user interval instead of the short default retry window. The bug ships silently because success-path tests all pass and failure tests use default intervals.
+- Do instead: Split freshness by outcome: successes honour the per-item interval; cached failures cap at the default short window regardless of the configured interval, in every cache layer the value passes through. Pin with a fake-clock test: long interval + failed load, advance just past the default window, assert a refetch reaches the network layer.
+- Why: A refresh interval is a statement about how stale good data may be, not permission to remember a failure that long; conflating the two turns a tuning knob into an outage amplifier.
