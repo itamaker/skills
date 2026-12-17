@@ -45,6 +45,9 @@ lessons:
   - id: ca-015
     added: 2026-12-17
     status: active
+  - id: ca-016
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -156,3 +159,11 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The name is trusted; a documented divergence comment ("performs no upgrade, parameter inert") sits in code for rounds while credentials flow in cleartext; sibling types honor the options, so option-parity checks pass.
 - Do instead: In audits, list every name-implied security property and verify each at the byte level (first record on the wire, failure mode against a plaintext peer, no fallback); treat a divergence comment about a security property as a bug report, not documentation.
 - Why: Names are user-facing security claims; only wire evidence settles them.
+
+
+## [ca-016] Audit new read-only surfaces by payload field, and check cap tests actually reach the cap
+
+- Trigger: Reviewing a lane that adds diagnostic/status/export commands over existing internal payloads, or a resource cap with a scripted-fixture test.
+- Pattern: Redaction is applied per command name while credential-bearing fields (configured parameter maps, full URLs, raw config lines, schema defaults) ride along in payloads the lane did not create, so several surfaces print secrets verbatim despite a redaction commit. Separately, a cap test whose fixture never satisfies the exact-match predicate gating insertion (name mismatch, wrong error shape) stores nothing and passes `size <= cap` vacuously, leaving the cap branch unexercised.
+- Do instead: Enumerate every field of every payload a new surface renders and classify it (strip wholesale, redact strings recursively incl. keys/array scalars, explicit-content exception documented); require tests per surface in every rendering mode. For cap tests, verify the fixture satisfies the insertion predicate and assert exact final size/lookup counts, not just an upper bound.
+- Why: Secrets leak through inherited payloads, not new code; and an upper-bound assertion over an empty store proves nothing.

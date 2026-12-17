@@ -192,6 +192,12 @@ lessons:
   - id: iw-064
     added: 2026-12-17
     status: active
+  - id: iw-065
+    added: 2026-12-18
+    status: active
+  - id: iw-066
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -646,3 +652,18 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The stricter rule stops the attack but also drops some legitimate clients the spec would accept; if that cost is only in the commit message, the next maintainer either loosens it as a "bug" (reopening the hole) or fields breakage reports with no record that the tradeoff was chosen. The residual attack the rule cannot stop also goes unrecorded, so the fix reads as complete.
 - Do instead: State three things where the code lives: what the spec requires, what extra strictness was chosen and which legitimate behaviour it sacrifices, and what residual remains inherent to the protocol. Cover the sacrificed behaviour with a test that asserts the drop, so loosening it is a deliberate test change.
 - Why: Beyond-spec strictness is policy, not correctness; unrecorded policy gets reversed by accident and its limits get rediscovered by attackers first.
+
+
+## [iw-065] A waiter timeout does not bound the work it spawned; singleflight until the worker returns
+
+- Trigger: Bounding concurrent opens/dials/queries by giving each caller a deadline and a semaphore slot, while the actual work runs in a spawned goroutine/task that may ignore cancellation.
+- Pattern: The waiter times out and frees its slot, so the next caller spawns a fresh worker; under a hung dependency the abandoned workers accumulate at semaphore-per-timeout rate, each holding sockets/fds, exactly in the threat model the bound was written for. Duplicate concurrent work for the same key also multiplies load before the first result is stored.
+- Do instead: Per-key singleflight retained until the worker itself returns: one in-flight entry per key, joiners wait on its result with their own deadlines, and the worker (not a waiter) owns storing the result or closing/discarding it if the budget or owner expired meanwhile. Pin with a cancellation-ignoring blocking fake: repeated calls past several deadlines keep the invocation count at 1, and the late result is discarded, not stored.
+- Why: Deadlines bound waiting, not working; only retaining the in-flight entry bounds the work.
+
+## [iw-066] Set-but-empty is an effective value; key warnings and defaults on the set flag
+
+- Trigger: Config options where presence alone changes behaviour (suppressing a default list, selecting a mode) even when the parsed value is empty, plus diagnostics that warn about dead/ineffective options.
+- Pattern: Effectiveness is judged by the parsed value (non-empty list, true boolean), so `key=` is classified inert and draws no warning, while the dial/runtime path keys on presence and silently drops the default the empty value suppressed — the exact silent-failure class the warning exists to name, and inconsistent within the same change.
+- Do instead: Parse options into (value, set) and drive both runtime defaults and dead-option warnings from the same set flag; audit every option for presence-semantics before classifying it inert, and pin empty/blank/absent as three distinct test cases with explicit expected counts.
+- Why: Presence is part of the value; judging by parsed content alone misclassifies the one case users write by accident.
