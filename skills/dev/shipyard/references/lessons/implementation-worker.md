@@ -129,6 +129,15 @@ lessons:
   - id: iw-043
     added: 2026-12-17
     status: active
+  - id: iw-044
+    added: 2026-12-17
+    status: active
+  - id: iw-045
+    added: 2026-12-17
+    status: active
+  - id: iw-046
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -436,3 +445,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: When one expected name is a substring of another (runtime.chanrecv inside runtime.chanrecv1), the count over-reports and the test fails on a correct response — intermittently, whenever the sampled names happen to be substring-related, which varies with environment, build mode, or race instrumentation.
 - Do instead: Parse the response into records and assert exact per-record equality (identity field plus name), including record count and order when the protocol defines it. Keep the assertion at least as strong: wrong, duplicated, missing, extra, or out-of-order records must all fail. Prove the root fix with a synthetic substring-related case where counting fails and parsing passes.
 - Why: Substring counting tests the text, not the structure; any name set with prefix relations makes a correct response indistinguishable from a duplicated one.
+
+## [iw-044] One recognized-set, shared by completion and validation, or they drift
+
+- Trigger: A config format has a set of recognized keys/options that more than one surface consults — editor completion, import validation, unsupported-item reporting, docs.
+- Pattern: Each surface keeps its own literal list. They drift: completion offers keys nothing reads (users write them, they are silently ignored or reported unsupported), and validation names keys completion never suggested. Fixing one list leaves the others wrong.
+- Do instead: Define the set once, derived from the code that actually reads each key (cite the readers), and have every surface derive from it. Test exact-set equality at each surface, including absence of the dead entries.
+- Why: The reader code is the only ground truth for "recognized"; any second list is a copy that starts rotting immediately, and the drift is user-visible in both directions.
+
+## [iw-045] Bounding server strings: error wrappers re-embed the whole value
+
+- Trigger: Quoting and truncating server-controlled strings before they reach logs or status fields.
+- Pattern: Truncating at the obvious format sites, while wrapped errors re-embed the full value: HTTP client errors carry the whole server-chosen redirect URL, time-parse errors embed the full input, inner parse errors quote the whole token. The bound looks enforced and is defeatable through any wrapper.
+- Do instead: Audit the full wrap chain into the log/status sink. Unwrap transport errors to report a bounded form plus the inner error; drop wrapping of errors that embed the value when no caller matches on them; truncate inside inner parsers too. Test with oversized values on every path, asserting the full string is absent and total length bounded.
+- Why: A length bound is only as strong as the least-audited wrapper; server-controlled length otherwise flows straight into logs and status payloads despite quoting.
+
+## [iw-046] Linearize revocation against triggering: decide and fire under the same lock
+
+- Trigger: An opt-in/opt-out scheduler where disabling or stopping must guarantee no new work starts after revocation returns.
+- Pattern: Checking the enabled flag under a lock, unlocking, then firing the trigger. A disable can land in the window and the work still starts after revocation — the guarantee users expect from "off" is broken by a race no sequential test sees.
+- Do instead: Run the trigger under the same lock that guards the enabled state, in every path that can fire (timer, start, settings change), so firing is atomic against revocation: either strictly before it, or never. Document the contract this imposes — trigger must be non-blocking and never re-enter the scheduler — and trace the production trigger and its callbacks to prove it. Work already started may complete; it linearized before revocation.
+- Why: "Off means off" is a linearization property, not a flag check; splitting decide and fire across a lock release makes revocation advisory.
