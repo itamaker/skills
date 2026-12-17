@@ -48,6 +48,9 @@ lessons:
   - id: pm-016
     added: 2026-12-17
     status: active
+  - id: pm-017
+    added: 2026-12-17
+    status: active
 ---
 
 # Project-manager lessons
@@ -166,3 +169,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Assuming merged means verified and shipping on top. The merge commits survive, but whether each lane's harness ever ran on main died with the coordinator; a lane can be merged, pushed, and broken in combination with its siblings.
 - Do instead: Reconstruct state from the repository alone (main HEAD vs remote, unmerged lanes, tree cleanliness), re-run each already-merged lane's relevant tests on current main, then review/merge the pending lanes incrementally and ship. Record what you re-verified in the round log so the next successor inherits evidence, not assumptions.
 - Why: Coordinator death destroys process evidence, not code; the finisher's first job is to re-establish which claims about main are actually proven before adding more.
+
+## [pm-017] Sibling lanes that both document a shared surface will conflict in prose, not code
+
+- Trigger: Finishing a round where parallel lanes each updated the same spec table, capability doc comment, or support matrix to describe their own addition.
+- Pattern: Code merges cleanly because the lanes touched disjoint files, but the shared documentation surface conflicts — each lane rewrote the same paragraph/row from the same base. Resolving by taking either side silently drops the other lane's documented behaviour (or resurrects a refusal wording the other lane deliberately replaced), and no test catches prose loss.
+- Do instead: Resolve prose conflicts by union: keep each lane's new facts, and where both edited the same sentence, take the newer semantics from the lane that changed the behaviour. Then re-read the merged paragraph as a whole for coherence, and run the affected packages' tests on main before shipping. Note the manual resolution in the round record so the next audit knows the paragraph was hand-merged.
+- Why: Documentation of a shared surface is shared state; parallel lanes serialize through it even when their code never meets, and conflict resolution is a semantic merge, not a pick-one.

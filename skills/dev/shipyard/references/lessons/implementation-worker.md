@@ -162,6 +162,9 @@ lessons:
   - id: iw-054
     added: 2026-12-17
     status: active
+  - id: iw-055
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -546,3 +549,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Fixing the two known stale lines and stopping. Staleness clusters: the same era produced missing table rows, wrong counts (tools, commands, views, dataset sizes), routes added without doc rows, and honesty caveats that were true when written and false now — or still true and must be kept. Hand-counting registries miscounts.
 - Do instead: Grep the docs for false-claim markers (unimplemented, stub, not supported, TODO, and their equivalents in the doc's language) and adjudicate every hit against code with a file:line citation — fixed, or still-true and kept. Verify every numeric claim by script against the registry/source of truth (count entries, compare name sets both directions), and check route/command tables against the dispatcher, not against memory. Keep unverified-live-interop caveats unless evidence actually changed.
 - Why: Docs drift in batches, not lines; a marker sweep plus scripted counts is the only way the audit is complete rather than anecdotal, and citations keep the next audit cheap.
+
+## [iw-055] Closing the transport does not unblock a goroutine blocked on delivery
+
+- Trigger: A per-connection pump goroutine that reads from a transport and delivers into a bounded inbox channel, where connections can be evicted/rotated/retired while the session lives on.
+- Pattern: Retirement closes the raw transport, which unblocks the pump's read — but if the pump is instead blocked sending into a full inbox, its select waits only on inbox space and session end. Nothing in the retire path signals it, so each eviction under backpressure strands one goroutine plus its in-hand datagram, unbounded over time, invisible until session close. Tests with a draining reader never see it.
+- Do instead: Give each connection its own done channel, closed synchronously on every ending path (evict, retire, rotate, session close/fail, ended-while-dialling, and as a backstop inside the close helpers), and select on it in the delivery send. Order the retired flag before the signal so a woken pump deterministically sees retirement and does not fail the session; a non-retired wake (write-error close) should still fail the session. Regression-test with the inbox filled and the reader stopped: evict, assert the pump exits, queued items drain in order, the in-hand item drops, and the session survives for the next target. Verify test sensitivity by disabling the signal.
+- Why: A goroutine has two blocking points — reading and delivering — and teardown that only addresses one leaks under exactly the backpressure conditions eviction exists for.
