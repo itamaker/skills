@@ -171,6 +171,12 @@ lessons:
   - id: iw-057
     added: 2026-12-17
     status: active
+  - id: iw-058
+    added: 2026-12-17
+    status: active
+  - id: iw-059
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -576,3 +582,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The new algorithm is implemented correctly in isolation and offered first, but the mitigation signal is left for later because the old default "worked without it". The old mode's integrity construction incidentally detected prefix truncation; the new mode's per-message independence removes that detection, so the upgrade silently opens a truncation hole against peers that would have enabled the mitigation if asked.
 - Do instead: When adding a preferred algorithm, read its spec's security-considerations/mitigation section as part of the lane scope: signal support, enforce it when the peer agrees (including retroactively for messages seen before agreement was known), and test the injection-plus-deletion shape, not just round-trip and tamper. If the mitigation cannot ship in the same lane, do not offer the new algorithm first.
 - Why: Negotiation preference is a security posture change, not a feature flag; correctness of the primitive does not imply the handshake around it stayed as strong.
+
+## [iw-058] Defined-default spellings are not malformed input
+
+- Trigger: Writing a strict parser for config options where invalid values must refuse by name instead of being silently dropped.
+- Pattern: Treating 0/empty as invalid because "the operator meant to set a value", when the format defines 0 as unknown and empty as disabled, and generators/importers emit those spellings for unset. Refusing breaks previously valid inputs; the strictness that matters is refusing values with no defined meaning (negative, fractional, bad items), not values whose meaning is "default". The same applies to list spellings that contain a supported value among extras, where offering the supported value satisfies the list.
+- Do instead: For each option, check the spec/client semantics for zero/empty/list spellings before writing the refusal table; accept defined-default spellings and carry them exactly (field stays 0/empty so downstream defaults apply); pin both directions in tests. Producer emission alone is compatibility evidence, not proof of defined meaning: if the spec is silent but producers emit the spelling, record acceptance as an explicit compatibility decision.
+- Why: Strictness aimed at silent drops must not become breakage of defined spellings; the refusal table is a compatibility surface.
+
+## [iw-059] A delimiter that can appear inside a literal needs literal-aware scanning
+
+- Trigger: Parsing a compound value (range, list, pair) by scanning for a separator character that also occurs inside one side's literal forms (exponent sign in numbers, hex digits, escaped/quoted text).
+- Pattern: First-separator scan works for plain forms; fixing the exponent case by exempting separator-after-e then breaks hex literals ending in e; each fix regresses the adjacent literal form because the scan has no model of what a literal is.
+- Do instead: Enumerate every literal form the value parser accepts (decimal, exponent, radix-prefixed, signed, spaced, quoted/escaped) before writing the scan; make the exemption conditional on the prefix actually being the form that needs it; pin a test matrix crossing every literal form on both sides of the separator, and keep matcher/linter on the same parser so they cannot disagree.
+- Why: Separator ambiguity is a grammar problem, not a string problem; one-form-at-a-time fixes cycle.

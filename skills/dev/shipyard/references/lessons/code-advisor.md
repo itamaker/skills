@@ -42,6 +42,9 @@ lessons:
   - id: ca-014
     added: 2026-12-17
     status: active
+  - id: ca-015
+    added: 2026-12-17
+    status: active
 ---
 
 # Code-advisor lessons
@@ -146,3 +149,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Review verifies the construction (key derivation, framing, known-answer vectors, tamper rejection) and approves, while the negotiation layer regressed: mitigation signalling missing, per-direction selection asymmetry, sequence/nonce lifecycle across the handshake boundary, or fallback paths that now select combinations neither peer offered.
 - Do instead: For algorithm-addition lanes, explicitly check: (1) spec-mandated mitigation signalling and enforcement, including messages received before agreement; (2) selection symmetry — the chosen algorithm must be the first mutual choice in each direction independently; (3) counter/nonce reset and wrap behaviour at the cleartext-to-encrypted transition; (4) what a peer that offers only the new algorithm (no legacy fallback fields) negotiates. Name the concrete downgrade/truncation scenario if any check fails.
 - Why: Primitive correctness is the easy half; downgrade and truncation holes live in negotiation state machines and only appear when preference order changes.
+
+## [ca-015] A type name that promises a security property is a claim to verify at the wire
+
+- Trigger: Reviewing or auditing a connector, transport, or mode whose name implies encryption/authentication/verification (suffixes like -tls, -secure, verified).
+- Pattern: The name is trusted; a documented divergence comment ("performs no upgrade, parameter inert") sits in code for rounds while credentials flow in cleartext; sibling types honor the options, so option-parity checks pass.
+- Do instead: In audits, list every name-implied security property and verify each at the byte level (first record on the wire, failure mode against a plaintext peer, no fallback); treat a divergence comment about a security property as a bug report, not documentation.
+- Why: Names are user-facing security claims; only wire evidence settles them.
