@@ -45,6 +45,9 @@ lessons:
   - id: pm-015
     added: 2026-12-16
     status: active
+  - id: pm-016
+    added: 2026-12-17
+    status: active
 ---
 
 # Project-manager lessons
@@ -156,3 +159,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Lanes are built and reviewed but held unmerged until the whole round is ready to ship; the coordinator dies in that window, and the next coordinator inherits built-but-unmerged branches with no recorded verdicts — re-reviewing finished work or stalling the ship while state is reconstructed.
 - Do instead: Merge incrementally — the moment a lane has its advisor GO (or conditional fixes applied and re-verified), merge it to main, push, and re-run its harness on main before moving to the next lane. Respect merge-order dependencies between lanes, but never let a mergeable lane wait for its siblings. Record verdicts in commit messages so a successor can trust them without re-asking.
 - Why: Merged-and-pushed work survives coordinator death; unmerged branches plus unrecorded verdicts do not. Incremental merging bounds the loss from any single failure to the one lane in flight.
+
+## [pm-016] Finishing a dead coordinator's round: re-verify merged lanes on main, don't trust inherited state
+
+- Trigger: Taking over a round whose coordinator ended mid-batch — some lanes merged, one or more pending, ship step not done, and no recorded harness evidence for the merged lanes.
+- Pattern: Assuming merged means verified and shipping on top. The merge commits survive, but whether each lane's harness ever ran on main died with the coordinator; a lane can be merged, pushed, and broken in combination with its siblings.
+- Do instead: Reconstruct state from the repository alone (main HEAD vs remote, unmerged lanes, tree cleanliness), re-run each already-merged lane's relevant tests on current main, then review/merge the pending lanes incrementally and ship. Record what you re-verified in the round log so the next successor inherits evidence, not assumptions.
+- Why: Coordinator death destroys process evidence, not code; the finisher's first job is to re-establish which claims about main are actually proven before adding more.

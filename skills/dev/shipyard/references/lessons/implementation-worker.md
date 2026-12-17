@@ -147,6 +147,9 @@ lessons:
   - id: iw-049
     added: 2026-12-17
     status: active
+  - id: iw-050
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -496,3 +499,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Recording the packet/session ID in the window as soon as it is parsed, before authentication and semantic checks pass. Forged packets then poison the window — burning IDs the legitimate sender will use, evicting real associations, or filling bounded tables with garbage that costs nothing to send.
 - Do instead: Consult the window read-only first (cheap duplicate drop), then authenticate and validate everything — tag, type, timestamp window, echoed session identifiers, address shape — and only then commit the ID and create any per-session state. Unauthenticated input must allocate nothing persistent. Test that each malformed class creates no association and that a valid packet still succeeds afterward.
 - Why: State created before authentication is an unauthenticated write primitive; ordering validation before commitment makes forgery free to drop and impossible to weaponize against the window.
+
+## [iw-050] Normalize mapped addresses per leg, not globally: identity lives in the form
+
+- Trigger: Dual-stack relay/proxy code that resolves a target once and reuses the normalized form for socket choice, reply encoding, and session keys.
+- Pattern: Collapsing an IPv4-mapped IPv6 address (the IPv4-mapped form of a loopback alias) to a canonical form early — to dotted quad everywhere, or to `::1` for any loopback — destroys distinctions the legs depend on: distinct loopback aliases merge into one endpoint, replies leave on the wrong family socket, and session keys stop matching the peer's own address string.
+- Do instead: Decide normalization at each leg with the leg's own rule: target resolution keeps mapped loopback on the IPv4 leg with its exact alias; reply encoding stays faithful to the sender form actually observed; session keys use the same string form the peer address produces. Test the mapped form end to end, not only at the resolver.
+- Why: In dual-stack code an address's form is part of its identity; a single global canonicalization silently rewrites routing and reply semantics that each leg had right on its own.
