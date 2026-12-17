@@ -186,6 +186,12 @@ lessons:
   - id: iw-062
     added: 2026-12-17
     status: active
+  - id: iw-063
+    added: 2026-12-17
+    status: active
+  - id: iw-064
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -626,3 +632,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The table keeps offering a dead entry (a section no reader consumes, a key silently ignored); users write it, nothing happens, and diagnostics stay silent because the name is "known" to the completion table. The mirror drift also occurs: live entries missing from completion.
 - Do instead: Derive every offered set from the same source the parser/validator uses, and make diagnostics name offered-but-unread entries with the same wording as import validation. When an entry is found dead, remove it from completion and add it to the named-unsupported set in the same change; pin exact sets in tests so additions force a conscious update.
 - Why: A completion list is a compatibility promise; offering dead names manufactures silent failures.
+
+## [iw-063] A partial-write error on a framed stream desyncs it; close the session
+
+- Trigger: Writing length-prefixed frames over a stream where a write can fail after some bytes landed (deadline, reset, short write).
+- Pattern: The write path returns the error but leaves the session open; the peer now parses the next frame starting mid-payload, so every subsequent frame is garbage until the reader hits a terminal error and evicts the session. It self-heals eventually, which is why it survives review, but the window produces corrupt-looking traffic and misleading peer-side errors.
+- Do instead: Any write error after the first byte of a frame closes the session (or marks it terminally failed) before returning; only errors provably before any byte landed may keep the session. Pin with a fault-injecting conn that fails mid-frame and assert the next write/read fails terminally instead of emitting a desynced frame.
+- Why: Framing state lives in byte offsets; once an offset is uncertain, the stream is unrecoverable and pretending otherwise exports the corruption to the peer.
+
+## [iw-064] Hardening stricter than the spec is a product decision; document the tradeoff and the residual
+
+- Trigger: A security fix tightens acceptance beyond what the governing spec mandates (pinning a client endpoint where the spec only requires address-family checks, rejecting forms the spec tolerates).
+- Pattern: The stricter rule stops the attack but also drops some legitimate clients the spec would accept; if that cost is only in the commit message, the next maintainer either loosens it as a "bug" (reopening the hole) or fields breakage reports with no record that the tradeoff was chosen. The residual attack the rule cannot stop also goes unrecorded, so the fix reads as complete.
+- Do instead: State three things where the code lives: what the spec requires, what extra strictness was chosen and which legitimate behaviour it sacrifices, and what residual remains inherent to the protocol. Cover the sacrificed behaviour with a test that asserts the drop, so loosening it is a deliberate test change.
+- Why: Beyond-spec strictness is policy, not correctness; unrecorded policy gets reversed by accident and its limits get rediscovered by attackers first.
