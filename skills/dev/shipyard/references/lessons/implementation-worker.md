@@ -150,6 +150,12 @@ lessons:
   - id: iw-050
     added: 2026-12-17
     status: active
+  - id: iw-051
+    added: 2026-12-17
+    status: active
+  - id: iw-052
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -506,3 +512,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Collapsing an IPv4-mapped IPv6 address (the IPv4-mapped form of a loopback alias) to a canonical form early — to dotted quad everywhere, or to `::1` for any loopback — destroys distinctions the legs depend on: distinct loopback aliases merge into one endpoint, replies leave on the wrong family socket, and session keys stop matching the peer's own address string.
 - Do instead: Decide normalization at each leg with the leg's own rule: target resolution keeps mapped loopback on the IPv4 leg with its exact alias; reply encoding stays faithful to the sender form actually observed; session keys use the same string form the peer address produces. Test the mapped form end to end, not only at the resolver.
 - Why: In dual-stack code an address's form is part of its identity; a single global canonicalization silently rewrites routing and reply semantics that each leg had right on its own.
+
+## [iw-051] Wiring a producer for dormant state requires its invalidation half in the same change
+
+- Trigger: A record/cache/table exists with shape and consumers implemented but no producer, so it is always empty in production; a change finally wires the producer.
+- Pattern: The consumers were written against a reference or spec that also had failure invalidation and expiry, but those halves were never implemented because nothing could be recorded. The moment records exist, stale ones pin decisions indefinitely: the consumer trusts the record over live probes, the failure path updates nothing, and every escape hatch (hysteresis, drop thresholds, success-rate gates) was calibrated assuming records stay fresh.
+- Do instead: When activating dormant state, implement the full lifecycle in the same change — producer, failure invalidation at every handler that can observe the failure, and a sanity bound on recorded values (refuse absurd measurements rather than storing them). Test the pinning sequence end to end: record, fail, next decision must not be pinned, re-record recovers.
+- Why: Dormant state is safe only because it is empty; the producer is the change that makes staleness possible, so it owns the invalidation that keeps records honest.
+
+## [iw-052] Register shared endpoints under the teardown lock with an identity check
+
+- Trigger: Relay/session code where one path registers a peer endpoint into a trusted table and another path (degrade, destroy, rebind) clears the table and closes the socket, with registration happening after an unlocked lookup.
+- Pattern: Lookup returns a live socket, teardown interleaves and clears registrations, then the first path registers its endpoint anyway — on a dead socket. The registration persists, and after a later rebind an unsolicited datagram from that endpoint is accepted as trusted. Each path looks correct in isolation; the hole is the interleave.
+- Do instead: Perform the identity check and the registration atomically under the same lock teardown uses to clear state: register only if the socket you hold is still the current one and the session is not closed; otherwise count an error and skip both registration and send. Test the forgotten-endpoint rejection after a rebind via a different endpoint, so the old registration cannot be silently re-created by the test itself.
+- Why: Trust tables must only gain entries for the generation that is still alive; checking identity outside the teardown lock checks a world that may already be gone.

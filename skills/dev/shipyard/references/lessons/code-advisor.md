@@ -33,6 +33,9 @@ lessons:
   - id: ca-011
     added: 2026-12-17
     status: active
+  - id: ca-012
+    added: 2026-12-17
+    status: active
 ---
 
 # Code-advisor lessons
@@ -116,3 +119,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The report names unknown constructs and known-but-unimplemented ones, but a construct the parser recognizes for validation — a typed/named section, a reserved key, a completion-list entry — has no reader at all, so its contents are accepted, preserved, and silently ignored. It falls between "unknown" (named) and "supported" (honoured), and tests may even assert it is not flagged.
 - Do instead: Enumerate three sets from the code — what the parser recognizes, what readers actually consume, what the report names — and diff them. Anything recognized but unread must be named in the report (per construct, without echoing sensitive contents) or explicitly waived with a tracked follow-up; check completion lists and docs for dead entries that advertise the unread construct as live.
 - Why: Recognition creates an impression of support; the silent gap is exactly where user data goes to be ignored, and only a set diff across parser, readers, and report finds it.
+
+## [ca-012] When a lane activates dormant state, audit the lifecycle, not just the producer
+
+- Trigger: Reviewing a change that starts populating a record, cache, or table that was previously always empty, with consumers already in place.
+- Pattern: The producer mechanics review clean — exactly-once, correct quantity, honest clock — while the system-level effect goes unexamined: consumers now trust records that can go stale, failure paths invalidate nothing, and guard rails calibrated for the empty state (sticky holds, drop thresholds, rate gates) interact to pin wrong decisions forever. The blocker lives in the composition, not in any single function.
+- Do instead: Trace one full lifecycle with the state live: record created, world changes, failure observed, next decision. Ask what invalidates, what expires, what bounds recorded values, and which consumer wins when record and live signal disagree. If invalidation is missing, require it or an explicit recorded acceptance with the consequence stated where the gap was previously documented as closed.
+- Why: Activating state is a behavior change to every consumer at once; reviewing only the new writer misses the pinning, flapping, and staleness the readers will now exhibit.
