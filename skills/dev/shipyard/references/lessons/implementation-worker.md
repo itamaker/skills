@@ -177,6 +177,15 @@ lessons:
   - id: iw-059
     added: 2026-12-17
     status: active
+  - id: iw-060
+    added: 2026-12-17
+    status: active
+  - id: iw-061
+    added: 2026-12-17
+    status: active
+  - id: iw-062
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -596,3 +605,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: First-separator scan works for plain forms; fixing the exponent case by exempting separator-after-e then breaks hex literals ending in e; each fix regresses the adjacent literal form because the scan has no model of what a literal is.
 - Do instead: Enumerate every literal form the value parser accepts (decimal, exponent, radix-prefixed, signed, spaced, quoted/escaped) before writing the scan; make the exemption conditional on the prefix actually being the form that needs it; pin a test matrix crossing every literal form on both sides of the separator, and keep matcher/linter on the same parser so they cannot disagree.
 - Why: Separator ambiguity is a grammar problem, not a string problem; one-form-at-a-time fixes cycle.
+
+## [iw-060] A data table in a heavy package taxes every light binary that reads it
+
+- Trigger: A small binary (CLI, LSP server, helper) needs one lookup table or name list that lives in a package with heavy transitive dependencies (network stacks, crypto suites, embedded assets).
+- Pattern: Importing the package for the table links its whole dependency graph into the small binary; size can triple in one release with no functional change, and nothing fails — tests pass, behaviour identical — so the regression ships unnoticed until someone diffs artifact sizes.
+- Do instead: Move pure data tables to a leaf package both sides already import, keep a delegating wrapper if the old API must stay, and pin the boundary with an import-graph guard test (dependency listing for every target GOOS, ban list of heavy trees, loud failure with diagnostics). Measure binary size before/after and record both numbers in the lane report.
+- Why: In compiled languages the import is the link unit; a table's address determines which binaries pay for its neighbours.
+
+## [iw-061] Negotiation offer, selection, and verification must bind to the same algorithm name
+
+- Trigger: Adding algorithm variants to a negotiated handshake (signature hashes, cipher modes) where one key/format name covers several algorithm names.
+- Pattern: Three places drift independently: the offer list omits the new variants (modern peers fail negotiation), selection picks by a different rule than the offer order, and verification guesses the variant from context — a default branch that assumes the common hash accepts unknown algorithm names and lets a peer negotiate strong but sign weak.
+- Do instead: One shared ordered list drives both offer and selection; verification takes the negotiated name explicitly and rejects any signature whose stated algorithm differs or is unknown; keep the legacy variant last if compatibility requires it, so preference order is the downgrade defence. Test negotiate-strong/sign-weak with cryptographically valid weak signatures — they must fail on binding, not on math.
+- Why: Negotiation is only as strong as the binding between what was agreed and what is checked; unbound verification turns preference into decoration.
+
+## [iw-062] Completion surfaces must not offer what nothing reads
+
+- Trigger: Editor completion, config generators, or importers list sections/keys/types from a hand-maintained table while the parser's accepted set evolves elsewhere.
+- Pattern: The table keeps offering a dead entry (a section no reader consumes, a key silently ignored); users write it, nothing happens, and diagnostics stay silent because the name is "known" to the completion table. The mirror drift also occurs: live entries missing from completion.
+- Do instead: Derive every offered set from the same source the parser/validator uses, and make diagnostics name offered-but-unread entries with the same wording as import validation. When an entry is found dead, remove it from completion and add it to the named-unsupported set in the same change; pin exact sets in tests so additions force a conscious update.
+- Why: A completion list is a compatibility promise; offering dead names manufactures silent failures.
