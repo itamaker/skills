@@ -30,6 +30,9 @@ lessons:
   - id: ca-010
     added: 2026-12-14
     status: active
+  - id: ca-011
+    added: 2026-12-17
+    status: active
 ---
 
 # Code-advisor lessons
@@ -106,3 +109,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The fail-closed guard rejects only the empty/missing credential, while a default, derived, or guessable credential (for example a key that defaults to the bind address itself) passes — harmless on loopback, a full compromise on the wider surface.
 - Do instead: Enumerate every credential value the existing configuration can produce, including defaults and derivations, and fail closed on any that an attacker on the new surface can guess; keep the narrower surface's behavior unchanged.
 - Why: Exposure changes the threat model for values that were previously safe by locality; the guard must be re-derived for the new surface, not inherited from the old one.
+
+## [ca-011] Recognized-but-unread constructs are silent swallowing — audit the gap between parser and readers
+
+- Trigger: Reviewing a completeness claim that unsupported input is reported by name (import validation, config linting, format compatibility), where the parser recognizes more constructs than any reader consumes.
+- Pattern: The report names unknown constructs and known-but-unimplemented ones, but a construct the parser recognizes for validation — a typed/named section, a reserved key, a completion-list entry — has no reader at all, so its contents are accepted, preserved, and silently ignored. It falls between "unknown" (named) and "supported" (honoured), and tests may even assert it is not flagged.
+- Do instead: Enumerate three sets from the code — what the parser recognizes, what readers actually consume, what the report names — and diff them. Anything recognized but unread must be named in the report (per construct, without echoing sensitive contents) or explicitly waived with a tracked follow-up; check completion lists and docs for dead entries that advertise the unread construct as live.
+- Why: Recognition creates an impression of support; the silent gap is exactly where user data goes to be ignored, and only a set diff across parser, readers, and report finds it.

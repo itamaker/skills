@@ -123,6 +123,12 @@ lessons:
   - id: iw-041
     added: 2026-12-16
     status: active
+  - id: iw-042
+    added: 2026-12-17
+    status: active
+  - id: iw-043
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -416,3 +422,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Clearing only the currently rendered panels. A request started before the clear completes afterward and repopulates the cleared panels — behind a login screen or under a different selection's name — re-exposing exactly what the clear was meant to remove. Alternate entry points to the same screen (manual logout vs auth-failure handler) often bypass the clear entirely.
 - Do instead: Put the clear in the single funnel every entry path passes through (e.g. the show-login function itself), bump a generation/epoch counter there, and have every completion path capture the epoch at start and check it before rendering — success and error alike, while still resetting busy flags. Add harness cases that hold a response mid-flight, trigger the clear, release, and assert nothing renders.
 - Why: Clearing is a point-in-time action; without a generation check, in-flight work is a time machine that undoes it, and the hole is invisible to tests that never overlap a clear with a pending request.
+
+## [iw-042] Clearing at submit does not close a transition window — guard re-entry while it is in flight
+
+- Trigger: A UI clears sensitive state when a context switch (profile, account, workspace) is submitted, and the switch request takes time to land.
+- Pattern: The clear runs at submit and epoch-guards kill completions started before it, so the window looks closed. But controls that load the old context's data stay live during the flight: a load started after the clear captures the post-clear epoch, is served old-context data before the server applies the switch, and repopulates the cleared panels — saveable into the new context until the landing clear runs.
+- Do instead: Hold an in-flight guard for the whole transition: a counter incremented at submit and decremented in a finally at every settle path (success, failure, auth error), checked at start and completion of every load/render/save that could surface old-context data. Same-context switches neither clear nor block; overlapping transitions stack on the counter. Harness it: hold the switch response, re-open during the window, assert nothing displays or is saveable, settle, assert normal operation resumes — including after a failed switch.
+- Why: A point-in-time clear plus epoch guards only stops work started before the clear; work started after it, inside the transition window, is indistinguishable from legitimate new-context work unless the transition itself is a guarded state.
+
+## [iw-043] Substring-count assertions flake when expected names are substring-related
+
+- Trigger: A test verifies a structured response (symbol table, listing, manifest) by counting substring occurrences of each expected name in the raw body.
+- Pattern: When one expected name is a substring of another (runtime.chanrecv inside runtime.chanrecv1), the count over-reports and the test fails on a correct response — intermittently, whenever the sampled names happen to be substring-related, which varies with environment, build mode, or race instrumentation.
+- Do instead: Parse the response into records and assert exact per-record equality (identity field plus name), including record count and order when the protocol defines it. Keep the assertion at least as strong: wrong, duplicated, missing, extra, or out-of-order records must all fail. Prove the root fix with a synthetic substring-related case where counting fails and parsing passes.
+- Why: Substring counting tests the text, not the structure; any name set with prefix relations makes a correct response indistinguishable from a duplicated one.
