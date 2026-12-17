@@ -39,6 +39,9 @@ lessons:
   - id: ca-013
     added: 2026-12-17
     status: active
+  - id: ca-014
+    added: 2026-12-17
+    status: active
 ---
 
 # Code-advisor lessons
@@ -136,3 +139,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The change reads as honest capability reporting and reviews clean locally, while the caller treats false as "use the fallback path" and true-plus-refusal as "drop fail-closed". The regression lands on a pre-existing combination the lane was not aimed at, often with no test pinning its old predicate value, so nothing fails.
 - Do instead: For each flipped combination, trace caller branches for both predicate values and name the traffic each selects, including partial fallbacks (loopback-only direct, silent drop vs warned refusal). Check sibling precedents in the same code (malformed config, special-case refusals) for the established fail-closed convention, and require test pins for every affected family before GO.
 - Why: Capability predicates are routing decisions wearing metadata clothing; only the caller trace reveals whether a flip is honesty or a fail-open regression.
+
+## [ca-014] When a lane adds a preferred algorithm, audit the handshake around it, not just the primitive
+
+- Trigger: Reviewing a lane that adds/offers-first a new cipher, KEX, or transport mode in a negotiated protocol.
+- Pattern: Review verifies the construction (key derivation, framing, known-answer vectors, tamper rejection) and approves, while the negotiation layer regressed: mitigation signalling missing, per-direction selection asymmetry, sequence/nonce lifecycle across the handshake boundary, or fallback paths that now select combinations neither peer offered.
+- Do instead: For algorithm-addition lanes, explicitly check: (1) spec-mandated mitigation signalling and enforcement, including messages received before agreement; (2) selection symmetry — the chosen algorithm must be the first mutual choice in each direction independently; (3) counter/nonce reset and wrap behaviour at the cleartext-to-encrypted transition; (4) what a peer that offers only the new algorithm (no legacy fallback fields) negotiates. Name the concrete downgrade/truncation scenario if any check fails.
+- Why: Primitive correctness is the easy half; downgrade and truncation holes live in negotiation state machines and only appear when preference order changes.

@@ -168,6 +168,9 @@ lessons:
   - id: iw-056
     added: 2026-12-17
     status: active
+  - id: iw-057
+    added: 2026-12-17
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -566,3 +569,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Reasoning "the callback only reads an atomic flag and calls fail, so no race" misses the transitive read: fail -> close -> stopTimer loads the timer field, racing the arming store with no happens-before edge. The race is real but intermittent — the callback usually fires long after arming — so -race tests pass for months while the field access is unsynchronized. A sibling implementation may genuinely be safe (callback never reaches the stop path, pump is sole caller, goroutine start after store) and its comment then gets copied to the unsafe one.
 - Do instead: Store the timer in an atomic.Pointer (or guard with the existing mutex) whenever any path reachable from the callback can read the field; trace the callback's full call graph to the stop site before claiming safety, and write the comment from that trace, per implementation, not by analogy to a sibling. Check the fire-before-store window explicitly: if the callback can run before the store lands, the stop path sees nil but the timer already fired — safe only if nothing re-arms and the object is not yet exposed to other closers.
 - Why: Timer callbacks are concurrent with their own arming by construction; the race hides in the transitive call graph, and copied safety comments propagate the wrong conclusion.
+
+## [iw-057] Offering a stronger default algorithm without its handshake mitigation is a downgrade
+
+- Trigger: Adding a modern preferred cipher/protocol mode to a negotiated handshake (new AEAD cipher, new transport security mode) where the spec pairs it with a truncation/downgrade mitigation that must be signalled to take effect.
+- Pattern: The new algorithm is implemented correctly in isolation and offered first, but the mitigation signal is left for later because the old default "worked without it". The old mode's integrity construction incidentally detected prefix truncation; the new mode's per-message independence removes that detection, so the upgrade silently opens a truncation hole against peers that would have enabled the mitigation if asked.
+- Do instead: When adding a preferred algorithm, read its spec's security-considerations/mitigation section as part of the lane scope: signal support, enforce it when the peer agrees (including retroactively for messages seen before agreement was known), and test the injection-plus-deletion shape, not just round-trip and tamper. If the mitigation cannot ship in the same lane, do not offer the new algorithm first.
+- Why: Negotiation preference is a security posture change, not a feature flag; correctness of the primitive does not imply the handshake around it stayed as strong.
