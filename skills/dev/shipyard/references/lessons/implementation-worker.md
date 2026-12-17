@@ -222,6 +222,15 @@ lessons:
   - id: iw-074
     added: 2026-12-18
     status: active
+  - id: iw-075
+    added: 2026-12-18
+    status: active
+  - id: iw-076
+    added: 2026-12-18
+    status: active
+  - id: iw-077
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -747,3 +756,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: An extra or mismatched release decrements the global counter whenever it is positive, stealing another tenant's slot; the cap is then exceeded with multiple tenants, while the defensive test only double-releases in an empty system and passes.
 - Do instead: Gate each global decrement on the releasing owner's own counter being positive, keeping the invariant global == sum of owner counts under any release pattern. Test double release with a second tenant holding state, asserting the cap and the other tenant's accounting survive.
 - Why: A floor protects the counter's sign, not its meaning; ownership is what makes release fail-closed.
+
+## [iw-075] A parity pin on a mis-encoding is a wrong-host bug with a test blessing it
+
+- Trigger: A shared encoder/parser whose output diverges from the wire spec for some input class, defended as parity with a predecessor implementation, while newer sibling code paths already wrote correct versions and documented avoiding the shared helper.
+- Pattern: The parity test pins the wrong bytes, so the bug looks intentional; each new path routes around the helper instead of fixing it, until the oldest paths silently deliver to a different destination than the newest ones for the same input.
+- Do instead: When sibling paths document avoiding a shared helper because it mis-encodes, treat that as the bug report: fix the helper to spec, fail closed on unencodable input before any bytes are written, replace parity pins with spec vectors, and sweep the now-false rationale comments in the siblings. Security/correctness divergence from a predecessor needs no compatibility permission.
+- Why: Parity with a bug is not compatibility; inconsistent destinations for identical input are worse than either behaviour alone.
+
+## [iw-076] A credential anyone can guess from the listen address is no credential
+
+- Trigger: An auth gate that turns on when a key is configured, where the key can be set by a config form whose value doubles as an address, port, or other public parameter.
+- Pattern: Treating any non-empty key as a credential: the address-as-key misconfiguration disables the browser-origin/rebinding gate, and the attacker reads the key off the address they connected to. Bare-port and alternate-spelling forms are the same dictionary.
+- Do instead: Define effective credential as non-empty AND not derivable from public parameters (listen address, its loopback spellings, bare port forms); apply the same predicate to startup warnings and exposure refusals so all surfaces agree. Auth itself stays unchanged so legitimate same-origin use keeps working.
+- Why: Gate activation must key on secrecy, not on the presence of a string.
+
+## [iw-077] Config-derived runtime state must be re-derived at the single load choke point
+
+- Trigger: Runtime state derived from configuration (resolver endpoint, limits, feature selection) installed once at startup, while configuration can be switched or reloaded at runtime through many paths.
+- Pattern: Patching each switch path or adding diagnostics workarounds, while the data path keeps using the startup value indefinitely; caches keyed on the old value keep answering after the switch.
+- Do instead: Find the single assignment point every load path funnels through and re-derive there, atomically with the config swap; flush dependent caches when the derived value changes; guard in-flight work with a generation counter so results computed under the old value cannot re-warm flushed state. Enumerate load paths by searching for the assignment, not by listing callers from memory.
+- Why: One choke point makes the invariant hold for paths nobody remembered; per-path patches always miss one.
