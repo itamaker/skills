@@ -285,6 +285,12 @@ lessons:
   - id: iw-095
     added: 2026-12-18
     status: active
+  - id: iw-096
+    added: 2026-12-18
+    status: active
+  - id: iw-097
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -957,3 +963,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Close retains the entry in the map with its transport cleared; the next dispatch finds and revives the same object, clearing the retired flag under still-established streams — their final close no longer drains the tracked set, fresh dials mix into the old generation's accounting, and a stale authority becomes resurrectable.
 - Do instead: Close evicts every generation of the entry exactly like retirement, keeping only the transport reference so established work drains whole; dispatch partitions out any retired entry still present instead of reviving it, and creates a fresh entry with a fresh start generation.
 - Why: Closed state stored in a live map is an invitation to revive; eviction makes close and retirement one code path.
+
+## [iw-096] Unknown names in routing config must fail closed, never fall through to the direct/default path
+
+- Trigger: A lookup by user-supplied name (policy, route, handler, profile) misses, and the code treats the miss as the default/direct/no-op behaviour.
+- Pattern: A typo silently downgrades to the least-safe path (direct egress, no auth, no filtering) and traffic flows, so nobody notices; the failure mode is indistinguishable from intended default behaviour in logs.
+- Do instead: Make the miss an explicit, named refusal at dispatch (error/drop + counter), and validate at every setter surface too, so bad names are caught both when configured and when used. Pin tests for typo, empty, and case-variant names on each transport/entry point.
+- Why: Defaults are for absence of configuration, not for unrecognised configuration; conflating them turns typos into silent security downgrades.
+
+## [iw-097] Duplicate definitions need one winner rule applied at every lookup site
+
+- Trigger: Config allows the same name to be defined twice (groups, policies, sections), and different code paths resolve it differently (first-wins in one, last-wins in another, enumeration shows both).
+- Pattern: Each site looks locally reasonable, but behaviour depends on which surface the user touches; fixing one lookup leaves six others disagreeing, and the duplicate itself is never surfaced.
+- Do instead: Pick one winner rule, grep every lookup/enumeration site for the name, align them all in one lane, and warn on the duplicate definition at load/check time. Add a test per site that would fail under the opposite rule.
+- Why: Consistency of name resolution is a cross-site invariant; partial alignment is a latent behaviour split.

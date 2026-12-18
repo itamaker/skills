@@ -75,6 +75,9 @@ lessons:
   - id: ca-025
     added: 2026-12-18
     status: active
+  - id: ca-026
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -257,3 +260,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The seam covers the direct and one proxy leg, but a sibling leg (another proxy protocol's CONNECT, a fallback dialer, a delegation constructor) still dials outside it; docs say "the dial seam" unqualified, so a later test stubbing only the seam still emits real packets through the uncovered leg.
 - Do instead: Enumerate every leg that can reach a socket from the entry point, check each against the seam, and require the seam's documentation to name exactly which legs it carries and which it does not; record uncovered legs as explicit follow-ups rather than letting the claim imply completeness.
 - Why: A seam is only as hermetic as its least-covered leg, and unqualified docs turn a scoped fix into a false guarantee.
+
+## [ca-026] Fail-closed fixes must cover setter surfaces, not only the dispatch path
+
+- Trigger: Reviewing a lane that makes an unknown/invalid name fail closed at use time.
+- Pattern: Dispatch refuses, but an API/MCP/UI setter still accepts and stores the bad value (or echoes it back unquoted into logs), so the invalid state persists and every later request fails confusingly instead of the configuration being rejected up front.
+- Do instead: Enumerate every surface that can set the value (config load, API, MCP tool, UI form, replay/import) and require the same validation on each, with named errors; check echo paths for quoting/redaction of the rejected value.
+- Why: Validation at one surface is a partial invariant; stored invalid state outlives the request that created it.
