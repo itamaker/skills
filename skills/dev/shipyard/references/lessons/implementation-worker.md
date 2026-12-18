@@ -237,6 +237,12 @@ lessons:
   - id: iw-079
     added: 2026-12-18
     status: active
+  - id: iw-080
+    added: 2026-12-18
+    status: active
+  - id: iw-081
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -797,3 +803,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Correct on ordinary inputs, quadratic on wide ones: N findings x O(line) rendering hangs the check on an imported file with one huge line, and the wide case is exactly the adversarial/untrusted one. Fixing the top-level subject leaves the same quadratic one level down (per-node subject re-rendered per finding on that node).
 - Do instead: Render each subject once at the level that owns it (once per entry, once per tree node) and thread the pre-rendered string into message helpers; audit every remaining per-finding render for token-boundedness. Add wide-input tests for both shapes: many findings across many nodes, and many findings on a single node, with a generous time bound.
 - Why: Finding count is attacker-controlled via input width; message assembly must be O(1) per finding or the diagnostic tool becomes the denial-of-service.
+
+## [iw-080] Cache authority must include every dimension that changes trust, not just the display name
+
+- Trigger: A cache keyed by an endpoint display name (host:port) whose entries are later trusted as authoritative for security-sensitive decisions, while the same display name can be reached over transports with different trust (plaintext vs authenticated/encrypted).
+- Pattern: Qualifying cache hits by server name alone, so an answer obtained over the weak transport satisfies a later strict lookup after a config switch — the flush/generation guard looks sufficient, but a lookup that captured the old config stores into the new generation under the shared name, and the name match serves it as strict.
+- Do instead: Make the stored authority include the transport kind (and any other trust dimension) as a separate field, require exact match on hit, treat missing kind as no authority (fail closed), and thread the capture-time generation from the decision point into the store guard instead of re-capturing. Keep the display name unchanged for reporting. Test the cross-kind poison shape end to end: capture weak, switch to strict mid-lookup, assert the next strict lookup misses and queries.
+- Why: A cache entry's authority is the weakest path that could have produced it; if the key cannot distinguish trust levels, the cache silently downgrades every strict consumer to the weakest producer.
+
+## [iw-081] A size cap checked after reading a whole line is not a bound
+
+- Trigger: Protocol parsers that cap message/head/body size but read framing lines (chunk-size, trailers, headers) with an unbounded read-until-newline call, checking the cap only after the line returns.
+- Pattern: The declared-size checks all pass review, yet a peer streaming bytes with no newline accumulates without limit — especially where the socket deadline was cleared after an earlier phase, so nothing cuts it off. The same shape hides in every sibling parser (plain and encrypted variants, request and response heads).
+- Do instead: Use a bounded line reader (fragment loop that fails as soon as the cumulative length crosses the limit, preserving read-until-newline EOF semantics for partial lines) at every framing/head site, with per-line limits drawn from the remaining total budget so exact-cap messages still parse. Grep for unbounded line reads across all parser variants, not just the one the ticket touched. Test endless-line rejection with consumption bounded by limit plus one buffer.
+- Why: Bounds must hold during accumulation, not after it; a post-hoc check on an unbounded buffer is documentation, not enforcement.

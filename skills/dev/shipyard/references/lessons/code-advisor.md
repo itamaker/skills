@@ -57,6 +57,9 @@ lessons:
   - id: ca-019
     added: 2026-12-18
     status: active
+  - id: ca-020
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -197,3 +200,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The named keys get handled while adjacent keys carrying the same user-expectation signal (a stronger one, even) stay silent, contradicting the lane's own claim; and an exemption justified by "live in mode X" survives review because the mode name sounds plausible, while the actual dial/read path for mode X never consumes the key.
 - Do instead: Enumerate the full adjacent key cluster from the parser's option set, not from the lane description, and demand a refuse/warn/live verdict for each cell of key x mode. For every exemption, trace the concrete code path that supposedly consumes the key in that mode; if no read exists, the exemption is a silent-inert hole and any message claiming the key applies there is factually wrong.
 - Why: Users read the presence of any one of these keys as intent; naming only the subset the lane happened to list leaves the strongest signals silent.
+
+## [ca-020] Validate the value the reader will use: duplicate keys and warning-echo redaction shapes
+
+- Trigger: Reviewing a validator/linter lane that checks configuration values and echoes them in warnings.
+- Pattern: Two misses recur. (1) The checker validates the first occurrence of a duplicated key while the reader's map makes the last occurrence live — warning on a shadowed value and missing the malformed live one. (2) Warning redaction strips credentials only in URL form (scheme://user:pass@host?token=) while the bare form (user:pass@host, host?token=) and credential-bearing paths echo verbatim into check/import/editor surfaces.
+- Do instead: Probe duplicate keys in both orders against the reader's actual precedence (first-wins vs last-wins per section), and probe the echo with every credential shape the value grammar tolerates — bare, URL, path-token, query, fragment. Require redaction to keep only the recognisable non-secret parts (scheme/host/port).
+- Why: A validator that checks a different value than the runtime uses, or leaks through its own diagnostics, converts a safety lane into a false-negative and a disclosure channel.
