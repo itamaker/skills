@@ -336,6 +336,18 @@ lessons:
   - id: iw-112
     added: 2026-12-19
     status: active
+  - id: iw-113
+    added: 2026-12-19
+    status: active
+  - id: iw-114
+    added: 2026-12-19
+    status: active
+  - id: iw-115
+    added: 2026-12-19
+    status: active
+  - id: iw-116
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1127,3 +1139,31 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The variant path re-implements the checks with extra gates (host shape, blank count, charset run) and ends up weaker than the baseline: inputs the strict form catches leak through the tolerant form, and each review round finds another gate.
 - Do instead: When context proves the shape (e.g. a scheme authority precedes), drop the variant-only gates and judge by the baseline criteria; generate a parity matrix (variant × baseline dimensions) asserting the variant never masks less than the baseline, while prose/lookalike guards stay pinned visible.
 - Why: Tolerance should only widen acceptance of the shape, never narrow the protection.
+
+## [iw-113] Validate the destination once at entry, in the units every consumer uses
+
+- Trigger: A request target (host:port, URL authority) parsed at an entry point, then matched by rules and re-encoded by several downstream dialers/encoders.
+- Pattern: Entry parses loosely (split on colon, no range check) while encoders truncate to a narrower type, so routing decides on one port and the wire dials another — a policy bypass that no single component sees. Alternate spellings (bracketed IPv6, zones, leading zeros) break the naive split entirely.
+- Do instead: One unified authority parser at entry (digits-only port in range, bracketed IPv6, reject userinfo/path/controls) refusing by name before routing, plus a defense-in-depth range check at the single dispatch choke point. Test rule-vs-wire agreement: a reject rule for the truncated port must catch the over-range spelling with zero dials.
+- Why: Agreement between decision and action is a cross-component invariant; validating at either end alone leaves the mismatch.
+
+## [iw-114] A guessable-credential predicate must cover the whole spelling dictionary
+
+- Trigger: Treating a credential as ineffective when it is derivable from public data (listen address, hostname, port) and gating exposure on that predicate.
+- Pattern: The predicate compares strings, so trivial respellings — leading-zero or signed ports, bare-port forms, zone suffixes, alternate numeric IP forms of the same host — classify as a real credential and open the gate the predicate exists to close.
+- Do instead: Compare parsed values, not spellings: numeric port equality, zone stripping for classification, alternate-form IP equality against the actual bind host as well as loopback/unspecified. Share one predicate across every gate (startup, request, secondary listener) and table-test the dictionary plus near-miss controls that must stay effective.
+- Why: Attackers guess from the dictionary of accepted spellings, not from the canonical string.
+
+## [iw-115] Pre-checks before materializing keys must not trust script-visible length
+
+- Trigger: Bounding a host-side walk of script values (decode, serialize) where enumerating keys is superlinear and uninterruptible.
+- Pattern: Checking a length property before enumerating looks bounded, but subclasses/getters/own properties can lie about length, and wrappers/proxies route around the check into the same enumeration — the amplification returns through the nearest exotic shape.
+- Do instead: Read length through captured intrinsics (brand-checked getters captured before script runs), pre-check every exotic shape that can present many keys (string wrappers, typed arrays, proxies of both), and document the residual that cannot be pre-checked (trap-returned key lists) with its proportionality argument. Test spoofed lengths at sizes that would visibly spin.
+- Why: A bound is only as strong as the least trustworthy value it reads; script-visible properties are attacker-controlled.
+
+## [iw-116] Remove the raw-HTML opt-out instead of escaping call sites one by one
+
+- Trigger: A rendering helper with an escape-by-default path plus a raw-HTML flag some callers pass for data values.
+- Pattern: Fixing the known data sinks leaves the flag armed for the next caller; auditing callers one by one misses the one added next round.
+- Do instead: Delete the opt-out so the helper always escapes, move genuinely-owned markup construction outside the helper (with its dynamic text escaped), and pin the absence of the flag in a static test. Sweep remaining raw sinks for data-fed interpolations in the same lane.
+- Why: Removing the dangerous capability is a structural fix; escaping instances is a list that decays.

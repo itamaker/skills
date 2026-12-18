@@ -87,6 +87,9 @@ lessons:
   - id: ca-029
     added: 2026-12-19
     status: active
+  - id: ca-030
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -297,3 +300,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The walk is memoized but the verdict on the chain-final element (secret-like, valid, expensive predicate) re-runs for every trigger in the chain against the same final element, restoring quadratic behaviour when that element is long; the linear test uses a short final element and misses it.
 - Do instead: Probe scaling with repeats of the trigger plus a long final element, and require the verdict memoized per element index alongside the chain memo, with a long-final-element linear test.
 - Why: Linearity must hold for every per-trigger cost, not only the traversal.
+
+## [ca-030] When a gate becomes load-bearing, re-audit its predicate's dictionary
+
+- Trigger: A lane adds an exposure gate (bind refusal, auth requirement) keyed on an existing classification predicate (effective credential, loopback host, trusted origin).
+- Pattern: The predicate was previously advisory (a warning, a browser-only gate), so its spelling gaps were cosmetic; the new lane makes it the only barrier, and respellings the predicate misses (numeric variants, zones, alternate IP forms) become full bypasses.
+- Do instead: Probe the predicate with the full spelling dictionary of the values it classifies, including forms only other parsers accept, and require fixes inside the shared predicate so every consumer inherits them. Check ordering side effects too (warnings that echo the credential firing before the refusal).
+- Why: Raising a check's stakes raises the required completeness of everything it depends on.
