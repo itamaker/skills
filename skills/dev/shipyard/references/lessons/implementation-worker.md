@@ -309,6 +309,18 @@ lessons:
   - id: iw-103
     added: 2026-12-18
     status: active
+  - id: iw-104
+    added: 2026-12-18
+    status: active
+  - id: iw-105
+    added: 2026-12-18
+    status: active
+  - id: iw-106
+    added: 2026-12-18
+    status: active
+  - id: iw-107
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1037,3 +1049,31 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Transformations can grow the text past the pre-cap and assemble a sensitive fragment longer than any bound keyed to the input size; a fragment split at the cap also survives because it no longer matches the full secret.
 - Do instead: Bound work at every stage, strip cap-boundary fragments after each stage, and check suffixes against secrets without assuming post-transform length equals input length; test removable-filler splits and growth-assembled fragments.
 - Why: Caps keyed to input size do not bound what intermediate stages can assemble.
+
+## [iw-104] Serializing edits is not enough if loads can install stale text
+
+- Trigger: Read-modify-write operations are locked, but a switch/reload path reads and resolves outside the lock, then installs under it.
+- Pattern: An edit completing during the unlocked resolution is overwritten in memory by the stale load; the next locked edit rebuilds from stale memory and clobbers the edit on disk — a full lost update despite every writer holding the lock.
+- Do instead: Capture an edit generation before the unlocked read, re-verify generation and file content under the lock, retry bounded, then fall back to resolving under the lock. Apply the same check to included/secondary files the main fingerprint cannot see, and sync any file-only persist path into the loaded state in the same critical section.
+- Why: The invariant is file and memory agreeing; locking writers does not stop a stale reader from becoming the next writer's base.
+
+## [iw-105] Conditional revalidation must snapshot cache identity, not just validators
+
+- Trigger: A fetch cache revalidates with validators (ETag/Last-Modified) while a concurrent forced fetch can store a newer body.
+- Pattern: A slow 304 refreshes the old entry over the newer body, or resurrects an entry cleared mid-flight; freshness lookups also promote expired entries in the LRU, evicting live ones.
+- Do instead: Number every store and removal (sequence/epoch), snapshot both at lookup, and land 304-refresh and 200 stores only if the snapshot is still current; serve the current entry when superseded. Split peek (no promotion) from touch (actual serve).
+- Why: Validators prove the origin's copy matches the snapshot, not that the snapshot is still the cache's current truth.
+
+## [iw-106] A frozen event API usually means missing emitters, not a broken watcher
+
+- Trigger: A watch/subscribe API returns empty for most event types while underlying records exist.
+- Pattern: The subscription machinery is correct but almost nothing emits; adding emitters naively creates feedback (script output logs, log event fires scripts) and unbounded in-window collection.
+- Do instead: Emit centrally at the record-keeping layer so every consumer benefits, omit credential-bearing fields from payloads, suppress stream types from script triggers, bound collection with truncation reporting, and end the window on context cancellation. Document types that remain sourceless instead of synthesizing them.
+- Why: Fix the source, and treat the new event volume as a resource and feedback problem from the start.
+
+## [iw-107] Redaction completeness needs a generated probe matrix, not examples
+
+- Trigger: Credential masking over free text (keys, separators, quoting, encodings, nesting).
+- Pattern: Example-driven fixes pass each review round and leak the next variant: bracket-led values, separated spellings, block scalars, spaced value tails, encoded delimiters.
+- Do instead: Generate a matrix (keys × separators × quoting × encoding × nesting × entry points), assert the secret and its tail are absent and innocuous lookalikes unchanged, and fix structurally in the shared helper (normalized key matching, value consumed to field delimiter, whole quoted/block values). Document the residual classes that are indistinguishable from plain text.
+- Why: The variant space is combinatorial; only a generated matrix explores it faster than reviewers find holes.
