@@ -234,6 +234,9 @@ lessons:
   - id: iw-078
     added: 2026-12-18
     status: active
+  - id: iw-079
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -787,3 +790,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Each review round finds another omitted category (superscripts, then mathematical letters, circled numbers, sign variants); the table is complete against the examples remembered, never against the mapping invoked in its own doc comment.
 - Do instead: Generate the table by exhaustively scanning the reference mapping over all codepoints, embed it with its derivation (mapping, alphabet, date, entry counts), pin the counts in a test, and have the reviewer re-run the scan and diff. Keep hand cases only where the mapping genuinely does not apply, justified in a comment.
 - Why: Completeness against a defined mapping is decidable by scan; hand enumeration converges one bypass category per review round.
+
+## [iw-079] Per-finding message rendering is quadratic; render the subject once per entry and per node
+
+- Trigger: A linter/validator that emits many findings against one input line or node, where each finding message re-renders (scrubs, truncates, formats) the whole line or node text.
+- Pattern: Correct on ordinary inputs, quadratic on wide ones: N findings x O(line) rendering hangs the check on an imported file with one huge line, and the wide case is exactly the adversarial/untrusted one. Fixing the top-level subject leaves the same quadratic one level down (per-node subject re-rendered per finding on that node).
+- Do instead: Render each subject once at the level that owns it (once per entry, once per tree node) and thread the pre-rendered string into message helpers; audit every remaining per-finding render for token-boundedness. Add wide-input tests for both shapes: many findings across many nodes, and many findings on a single node, with a generous time bound.
+- Why: Finding count is attacker-controlled via input width; message assembly must be O(1) per finding or the diagnostic tool becomes the denial-of-service.

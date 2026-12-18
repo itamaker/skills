@@ -54,6 +54,9 @@ lessons:
   - id: ca-018
     added: 2026-12-18
     status: active
+  - id: ca-019
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -187,3 +190,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Checking the examples named in the previous round all pass, while un-named members of the same set remain open; the fix converges only when the reviewer stops sampling examples.
 - Do instead: Independently generate the full set from the named mapping or spec, parse the committed artifact, and diff for missing/extra/wrong entries; probe compositional loopholes (sequences that vanish or compose into the alphabet) before signing off.
 - Why: Example-based re-review certifies the examples; set-based re-derivation certifies the claim.
+
+## [ca-019] Dead-option naming: enumerate the adjacent key cluster and fact-check every exemption premise
+
+- Trigger: A lane that names/refuses silently-inert options (dead keys) for some option cluster, with exemptions for modes where the key is claimed live.
+- Pattern: The named keys get handled while adjacent keys carrying the same user-expectation signal (a stronger one, even) stay silent, contradicting the lane's own claim; and an exemption justified by "live in mode X" survives review because the mode name sounds plausible, while the actual dial/read path for mode X never consumes the key.
+- Do instead: Enumerate the full adjacent key cluster from the parser's option set, not from the lane description, and demand a refuse/warn/live verdict for each cell of key x mode. For every exemption, trace the concrete code path that supposedly consumes the key in that mode; if no read exists, the exemption is a silent-inert hole and any message claiming the key applies there is factually wrong.
+- Why: Users read the presence of any one of these keys as intent; naming only the subset the lane happened to list leaves the strongest signals silent.
