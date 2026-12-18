@@ -276,6 +276,15 @@ lessons:
   - id: iw-092
     added: 2026-12-18
     status: active
+  - id: iw-093
+    added: 2026-12-18
+    status: active
+  - id: iw-094
+    added: 2026-12-18
+    status: active
+  - id: iw-095
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -927,3 +936,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The delegated path closes the request body; the new early return does not, violating the RoundTripper contract that http.Client relies on — it will not close the body itself after a send error. In-tree bodies are usually in-memory readers, so nothing visibly leaks and tests pass.
 - Do instead: Nil-guard and close req.Body on every return path that does not delegate, and pin it with a tracking ReadCloser assigned directly to req.Body (constructors wrap it and hide the close).
 - Why: Contract obligations attach to the interface, not to the paths that happen to reach the wire.
+
+## [iw-093] Sanitise dial results at one choke point: typed-nil is failure, conn+error is closed
+
+- Trigger: Race/walk dialers that claim the first successful connection from concurrent or sequential attempts, where the dial function is injectable or wraps several transports.
+- Pattern: A typed-nil connection with a nil error passes the `conn != nil` claim check and panics or misbehaves downstream; a connection returned together with an error is dropped without Close and leaks. Each claim path (race, walk, literal shortcut, fallback) handles these differently, so fixing one leaves the others.
+- Do instead: Run every dial result through one sanitiser before any claim logic: typed-nil with nil error counts as that attempt failing, conn+error is closed and never claimed, typed-nil is never closed. Pin each shape in tests per claim path.
+- Why: Interface nil semantics are a property of the result, not of the path that produced it; one choke point makes the invariant auditable.
+
+## [iw-094] Key fetch caches by the resolution authority generation, not just the URL
+
+- Trigger: A fetcher whose name resolution authority can switch at runtime (profile/config change) while bodies are cached and revalidated.
+- Pattern: Cache keyed by URL alone serves or revalidates a body fetched under the previous authority after a switch, silently crossing the trust boundary the switch was meant to enforce; redirect hops may also drift to a different authority mid-fetch.
+- Do instead: Capture the authority once per fetch, resolve every hop under it, and include its generation in cache keys so entries never cross authorities. Test switch-then-fetch for both serve and revalidate paths.
+- Why: A cache entry's provenance includes who resolved the name, not only what was fetched.
+
+## [iw-095] Pool close must evict, never leave a revivable husk
+
+- Trigger: A generation-partitioned connection pool with a Close/ClosePool operation alongside generation retirement.
+- Pattern: Close retains the entry in the map with its transport cleared; the next dispatch finds and revives the same object, clearing the retired flag under still-established streams — their final close no longer drains the tracked set, fresh dials mix into the old generation's accounting, and a stale authority becomes resurrectable.
+- Do instead: Close evicts every generation of the entry exactly like retirement, keeping only the transport reference so established work drains whole; dispatch partitions out any retired entry still present instead of reviving it, and creates a fresh entry with a fresh start generation.
+- Why: Closed state stored in a live map is an invitation to revive; eviction makes close and retirement one code path.

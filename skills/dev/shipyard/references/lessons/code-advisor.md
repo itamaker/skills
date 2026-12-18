@@ -72,6 +72,9 @@ lessons:
   - id: ca-024
     added: 2026-12-18
     status: active
+  - id: ca-025
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -247,3 +250,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The skip accepts any parsed IP, but the production resolver it bypasses was family-restricted (for example IPv4-only lookup), so an other-family literal that used to error now succeeds and the probe proceeds over a family the code elsewhere documents as unsupported. Equivalence claims pass because tests only cover the intended family.
 - Do instead: Probe literals of every family and form (plain, mapped, zoned) against the old resolver path and require the skip condition to accept exactly the set the old path would have returned; pin the rejected family in a test on both stubbed and nil-default paths. Also check that forwarding of the new seam through delegation layers has a test that would fail if the forwarding line were deleted — literal fixtures can mask a missing forward.
 - Why: A shortcut is equivalent only over the input set where both paths agree; family is part of that set.
+
+## [ca-025] Seam-closure claims must enumerate the legs they do not cover
+
+- Trigger: Reviewing a lane that adds an injectable dial/resolver seam to close a hermeticity or authority leak, claiming the path is now stubbed.
+- Pattern: The seam covers the direct and one proxy leg, but a sibling leg (another proxy protocol's CONNECT, a fallback dialer, a delegation constructor) still dials outside it; docs say "the dial seam" unqualified, so a later test stubbing only the seam still emits real packets through the uncovered leg.
+- Do instead: Enumerate every leg that can reach a socket from the entry point, check each against the seam, and require the seam's documentation to name exactly which legs it carries and which it does not; record uncovered legs as explicit follow-ups rather than letting the claim imply completeness.
+- Why: A seam is only as hermetic as its least-covered leg, and unqualified docs turn a scoped fix into a false guarantee.
