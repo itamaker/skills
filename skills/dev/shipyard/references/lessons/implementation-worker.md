@@ -231,6 +231,9 @@ lessons:
   - id: iw-077
     added: 2026-12-18
     status: active
+  - id: iw-078
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -777,3 +780,10 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Patching each switch path or adding diagnostics workarounds, while the data path keeps using the startup value indefinitely; caches keyed on the old value keep answering after the switch.
 - Do instead: Find the single assignment point every load path funnels through and re-derive there, atomically with the config swap; flush dependent caches when the derived value changes; guard in-flight work with a generation counter so results computed under the old value cannot re-warm flushed state. Enumerate load paths by searching for the assignment, not by listing callers from memory.
 - Why: One choke point makes the invariant hold for paths nobody remembered; per-path patches always miss one.
+
+## [iw-078] A hand-written fold table cannot satisfy a normalization threat model; generate it from the reference mapping
+
+- Trigger: A classifier that must catch every spelling a downstream normalizer (IDNA nameprep, NFKC, case folding) maps into a dangerous alphabet, implemented as a hand-picked table of compatibility characters.
+- Pattern: Each review round finds another omitted category (superscripts, then mathematical letters, circled numbers, sign variants); the table is complete against the examples remembered, never against the mapping invoked in its own doc comment.
+- Do instead: Generate the table by exhaustively scanning the reference mapping over all codepoints, embed it with its derivation (mapping, alphabet, date, entry counts), pin the counts in a test, and have the reviewer re-run the scan and diff. Keep hand cases only where the mapping genuinely does not apply, justified in a comment.
+- Why: Completeness against a defined mapping is decidable by scan; hand enumeration converges one bypass category per review round.

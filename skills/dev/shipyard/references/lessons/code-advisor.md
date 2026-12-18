@@ -51,6 +51,9 @@ lessons:
   - id: ca-017
     added: 2026-12-18
     status: active
+  - id: ca-018
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -177,3 +180,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Each preserve heuristic (closing punctuation ends continuation, equals-sign aborts lookahead, uppercase token reads as a field, known-field stop) protects a legitimate shape at the cost of leaking a credential tail spelled to satisfy it; rounds of review find one heuristic at a time, and undocumented ones read as oversights rather than tradeoffs.
 - Do instead: Inventory every stop/preserve heuristic in the diff; for each, demand either removal (over-redact, per the stated preference), narrowing to the legitimate form exactly, or a documented residual with a concrete leaking input pinned in tests. Probe tails crafted to satisfy each heuristic.
 - Why: A heuristic that decides "this tail is safe to print" is a security decision; unenumerated, it is an unreviewed one.
+
+## [ca-018] When a fix claims completeness against a named mapping, re-derive the set yourself and diff
+
+- Trigger: Reviewing a fix for an incomplete enumeration (fold table, denylist, encoder coverage) whose correctness claim is "complete against mapping/spec X".
+- Pattern: Checking the examples named in the previous round all pass, while un-named members of the same set remain open; the fix converges only when the reviewer stops sampling examples.
+- Do instead: Independently generate the full set from the named mapping or spec, parse the committed artifact, and diff for missing/extra/wrong entries; probe compositional loopholes (sequences that vanish or compose into the alphabet) before signing off.
+- Why: Example-based re-review certifies the examples; set-based re-derivation certifies the claim.

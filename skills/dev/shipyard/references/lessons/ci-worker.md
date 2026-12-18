@@ -21,6 +21,9 @@ lessons:
   - id: cw-007
     added: 2026-12-08
     status: active
+  - id: cw-008
+    added: 2026-12-18
+    status: active
 ---
 
 # CI-worker lessons
@@ -76,3 +79,10 @@ work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Reporting the gate result from the console summary while the per-gate log is deleted or never saved, so a later reader cannot re-check what failed.
 - Do instead: Save the full run log and the failing gate's log under the round's evidence directory, and cite their paths in the triage note; treat a gate result without its log as unproven.
 - Why: The summary names the gate, not the failure; without the log the triage is trust, and a missing log is exactly what a wrong "flake" call would hide behind.
+
+## [cw-008] Packaging build deps vanish on environment replacement; probe them before the release step, queue on the package lock
+
+- Trigger: A release pipeline whose packaging step needs system build dependencies (GUI dev libraries, compilers) in an environment that is periodically replaced, restoring recorded packages in the background.
+- Pattern: The ship reaches packaging, fails on missing dev files, and the obvious install collides with the background restore holding the package-manager lock for many minutes; each retry without a lock timeout fails instantly.
+- Do instead: Probe the packaging prerequisites (pkg-config entries, tool presence) at round start, not at packaging time; when installing, pass a lock timeout so the install queues between restore transactions instead of failing, and expect mirror fetch failures to need one retry after an index refresh.
+- Why: The dependency gap is predictable after every replacement; discovering it at packaging serializes the whole release behind the slowest restore.
