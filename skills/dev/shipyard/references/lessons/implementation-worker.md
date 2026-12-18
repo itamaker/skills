@@ -321,6 +321,15 @@ lessons:
   - id: iw-107
     added: 2026-12-18
     status: active
+  - id: iw-108
+    added: 2026-12-19
+    status: active
+  - id: iw-109
+    added: 2026-12-19
+    status: active
+  - id: iw-110
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1077,3 +1086,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Example-driven fixes pass each review round and leak the next variant: bracket-led values, separated spellings, block scalars, spaced value tails, encoded delimiters.
 - Do instead: Generate a matrix (keys × separators × quoting × encoding × nesting × entry points), assert the secret and its tail are absent and innocuous lookalikes unchanged, and fix structurally in the shared helper (normalized key matching, value consumed to field delimiter, whole quoted/block values). Document the residual classes that are indistinguishable from plain text.
 - Why: The variant space is combinatorial; only a generated matrix explores it faster than reviewers find holes.
+
+## [iw-108] Mask unless positively benign, not unless terminator is whitelisted
+
+- Trigger: Redacting opaque blobs (share URIs, tokens) embedded in free text, where a benign lookalike form must stay visible.
+- Pattern: A terminator whitelist (mask only before space/comma/quote...) rejects the blob entirely before any unlisted terminator — markdown bold, `!`, `~`, brackets, `:port`, `@host` — leaking it verbatim at every entry point. Each review round adds terminators and the next one leaks.
+- Do instead: Invert the check: mask unless the form is positively benign (e.g. a hostname-shaped label opening an authority), and when charset alone cannot distinguish blob from label, decode-check the structure (base64 decoding to a `method:password` shape, testing only the method prefix so arbitrary password bytes still mask). Pin the benign forms as visible tests.
+- Why: The set of things that can follow a secret in prose is unbounded; the set of benign forms is small and enumerable.
+
+## [iw-109] A second event source for the same signal needs exactly-once ownership
+
+- Trigger: Adding a central watcher/fan-out for a signal that existing per-instance watchers already deliver.
+- Pattern: Both sources fire for one real change; downstream coalescing only merges while a signal is still pending, so the second becomes a spurious fresh attempt (stats inflate, duplicate events). Removing the old watcher breaks the cases only it covers (e.g. route changes the central source excludes). A watcher dying with a burst queued can also drop the signal to zero if the fan-out already skipped it.
+- Do instead: Give each instance an explicit ownership flag (self-watching or centrally signalled), set before start and cleared on start failure, loop death, and close; central fan-out skips owned instances and counts them so totals keep their meaning; watcher death fires any pending burst exactly once (including the burst queued while the loop was outside its select) before ownership returns to central. Test with both sources armed and a promptly draining consumer so duplicates count twice.
+- Why: Exactly-once is a property of the pair of sources; neither source alone can guarantee it, and dedup windows fail when the two debounces land arbitrarily far apart.
+
+## [iw-110] Overflow errors from event sockets are data, not death
+
+- Trigger: Multicast/event socket readers (netlink, fanotify, kqueue-style sources) with in-band error message handling.
+- Pattern: Receive-buffer overflow is reported as an error return from recv, not as the in-band error message the code handles, so exactly during a heavy burst the reader logs once and exits — the source is dead until restart, silently degrading to manual-only. A zero-length read treated as "no change" busy-loops the same way.
+- Do instead: Treat the overflow errno as a change signal and keep reading (optionally enlarge the receive buffer; do not suppress the error if it is your only overflow notice), and treat zero-length reads as terminal. Test with a stub returning the overflow error and a socketpair peer-close, not only synthetic in-band datagrams.
+- Why: The failure mode arrives precisely when the signal matters most, and in-band handling gives false confidence it is covered.

@@ -81,6 +81,9 @@ lessons:
   - id: ca-027
     added: 2026-12-18
     status: active
+  - id: ca-028
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -277,3 +280,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The twin keeps the original vulnerability (non-atomic write, unbounded cache, raw echo) and users reach it through the other door; the fix report claims the operation is safe unqualified.
 - Do instead: Grep for duplicate implementations of the fixed operation across all surfaces before GO; either fix the twin in the same round or record it as an explicit follow-up and qualify the claim.
 - Why: Security properties belong to the operation, not to one entry point.
+
+## [ca-028] Probe the fix's own new surface, not only the original inputs
+
+- Trigger: Narrow re-review of a fix commit for a leak/perf/race blocker.
+- Pattern: The exact reported inputs pass, but the fix introduces its own residual in the same class: an exemption keyed on charset that a differently-encoded secret satisfies, a chain-walk loop that is quadratic on repeats of the trigger word, a death path that drops a queued signal when the loop is outside its select. Accepting on the original inputs ships the residual.
+- Do instead: Generate close variants of the original failing input (encodings, terminators, password bytes, repeat counts, interleavings with the loop busy elsewhere), measure scaling on repeats of the trigger, and require regression tests for the variants found. Confirm test sensitivity by checking the new test fails without the fix.
+- Why: Fixes reshape the boundary; the nearest leak is usually adjacent to the new code, not the old.
