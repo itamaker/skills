@@ -66,6 +66,9 @@ lessons:
   - id: ca-022
     added: 2026-12-18
     status: active
+  - id: ca-023
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -227,3 +230,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The reported spelling warns, but sibling spellings the grammar also accepts — individually quoted items, single quotes, whitespace inside quotes, padding remnants split at '=' — still truncate silently, because shape checks normalize less than the real parser does (quote stripping, per-item trim). Each narrow re-review finds one more spelling.
 - Do instead: Probe the full normalization matrix the parser applies (quote forms, inner/outer whitespace, separator remnants, positional-field exclusion) against the warning path in one pass, and require the shape check to normalize exactly as the value parser does. Pin every variant in tests, plus no-false-positive cases (quoted positional secrets, legit quoted values).
 - Why: A warning that covers one spelling of a silent downgrade leaves the downgrade; equivalence with parser normalization is the actual invariant.
+
+## [ca-023] Stubbing the socket does not stub the resolution that happens before it
+
+- Trigger: Reviewing tests that stub a packet/connection seam for a hostname-addressed service (STUN, DNS, DoH) to prove they never touch the network.
+- Pattern: The code resolves the default hostname with a real resolver before opening the stubbed socket, so the test still emits real DNS queries — hermeticity claims based on the socket stub alone are false, and the leak is invisible in assertions.
+- Do instead: Trace the full path from test entry to first packet, including default hostnames and resolver construction; require stubbed sites to also pin IP literals (resolution short-circuits) or inject a resolver seam, and document at the seam that a socket stub alone is insufficient.
+- Why: Network contact starts at resolution, not at connect; a stub boundary must cover everything before the first packet.

@@ -255,6 +255,18 @@ lessons:
   - id: iw-085
     added: 2026-12-18
     status: active
+  - id: iw-086
+    added: 2026-12-18
+    status: active
+  - id: iw-087
+    added: 2026-12-18
+    status: active
+  - id: iw-088
+    added: 2026-12-18
+    status: active
+  - id: iw-089
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -857,3 +869,31 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The dial path is authority-correct, but pool reuse never re-dials, so after a switch new requests silently ride connections dialled under the previous authority until idle timeout — a correctness/security leak invisible to dial-path tests. The same shape hides in redirect hops, retries, and switch-back-to-previous-authority (retired pool resurrection).
 - Do instead: Key pools by the authority generation captured at dispatch (monotonic, so retired pools are unreachable), close retired idle connections when in-flight bodies complete, and test authority A to B to A with distinct loopback servers and accepted-connection counts proving reuse within, fresh dial across, and no resurrection. Audit sibling clients (probes, fetchers, shared transports) for the same pooling shape and document residuals by name.
 - Why: Authority must bound reuse, not just dialling; a pool is part of the trust boundary.
+
+## [iw-086] When per-item scan costs differ by orders of magnitude, bound a weighted aggregate at parse time
+
+- Trigger: A verification scan over an untrusted file/collection where most items are cheap comparisons but some items cost a hash/HMAC/regex/compile each, already bounded by file-size and line-count caps.
+- Pattern: Size caps still admit tens of thousands of the expensive item kind, so worst-case verification cost is set by packing density of the expensive form, not by any named budget; per-item caps alone do not bound the sum.
+- Do instead: Charge each item a weight proportional to its scan cost into one aggregate budget enforced at parse/load time, so every later verification inherits the bound and refusal semantics stay uniform with existing size caps. State the admitted counts of each form and the worst-case cost in the header; test exactly-at-budget (full scan, match last) and budget+1 refusal with no content echo.
+- Why: The bound that matters is total work per verification; only a weighted sum over heterogeneous items expresses it.
+
+## [iw-087] A test seam that exists but is unwired on one copy of an operation silently defeats stubbing
+
+- Trigger: Duplicated operations (lookup vs probe, direct vs delegated) where a stub seam (transport, dialer, resolver, refresher) was added to one copy, or a delegation constructs its delegate with empty dependencies.
+- Pattern: Tests inject the fake and pass, yet the unwired copy really dials/resolves/fetches — visible only as environment-dependent outcomes, slow tests, or sandbox approval cards. Each new seam looks complete in isolation.
+- Do instead: When adding a seam, grep every construction of the underlying client and every delegation that rebuilds dependencies; pass seams through explicitly and assert the fake was actually called the expected number of times (count assertions pin wiring, not just outcomes). Treat "environment-dependent" comments in tests as a tell for real network use.
+- Why: Stubbing is a property of the whole call graph; one unwired copy reopens the real path.
+
+## [iw-088] A redactor duplicated per package drifts; single-source it and redact at the data source
+
+- Trigger: Secret-bearing values (token-in-URL endpoints, credentials) echoed from many packages, each with its own copy of the redaction helper.
+- Pattern: Copies diverge — most strip query, fewer strip path, none strip authority-slot garbage — and downstream echoes (errors, traces, dumps, CLI) each need their own pass, so some surface always leaks. Transport errors embed the full URL inside wrapped error text, bypassing display-string redaction.
+- Do instead: Put one canonical redactor in the lowest package every consumer can import, delete the copies, and redact at result/trace/error construction so downstream echoes inherit safety. Keep internal identity (cache keys, probed endpoints) verbatim and redact only at report boundaries, or distinct credential-bearing endpoints collide. Sanitize wrapped transport errors, including parse errors whose inner text embeds the secret.
+- Why: Redaction completeness is a single-source property; per-surface passes guarantee a missed surface.
+
+## [iw-089] CloseIdleConnections alone does not deterministically retire a pooled transport
+
+- Trigger: Retiring a generation-keyed connection pool at an authority/config switch, closing idle connections while established streams may remain.
+- Pattern: A just-closed stream's connection may not have turned idle yet when CloseIdleConnections runs, so the retired socket lingers; and retirement keyed on "not equal to current generation" lets a lagging dispatch evict a newer pool.
+- Do instead: Account established streams (increment before handout, decrement once on close) and close the underlying connection when the count reaches zero; retire only entries older than the current generation and re-read the generation at retirement time instead of trusting the notification argument. Test idle-close with no dispatch, established-stream survival, and fresh dial beside it.
+- Why: Deterministic retirement needs ownership accounting, not a best-effort idle sweep.
