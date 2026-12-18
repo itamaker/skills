@@ -291,6 +291,15 @@ lessons:
   - id: iw-097
     added: 2026-12-18
     status: active
+  - id: iw-098
+    added: 2026-12-18
+    status: active
+  - id: iw-099
+    added: 2026-12-18
+    status: active
+  - id: iw-100
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -977,3 +986,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Each site looks locally reasonable, but behaviour depends on which surface the user touches; fixing one lookup leaves six others disagreeing, and the duplicate itself is never surfaced.
 - Do instead: Pick one winner rule, grep every lookup/enumeration site for the name, align them all in one lane, and warn on the duplicate definition at load/check time. Add a test per site that would fail under the opposite rule.
 - Why: Consistency of name resolution is a cross-site invariant; partial alignment is a latent behaviour split.
+
+## [iw-098] Handshake deadlines must be absolute, not per-phase
+
+- Trigger: A multi-phase inbound handshake (greeting, auth, request) where each read/write phase sets its own timeout.
+- Pattern: A slow-trickle peer resets the clock at every phase boundary, holding the connection (and its goroutine/buffers) for phases × timeout; each phase looks bounded in isolation.
+- Do instead: Set one absolute deadline at handler entry covering all phases including reply writes, never re-arm it, and clear it exactly once when the handshake completes so established sessions are never cut. Pin with a trickle test: consume most of the deadline, complete one phase, stall the next, and assert close by the original deadline — a per-phase reset closes measurably later.
+- Why: The resource being bounded is total pre-auth occupancy; only an absolute deadline bounds it.
+
+## [iw-099] Connection caps belong at accept time, before the handler exists
+
+- Trigger: Capping concurrent inbound connections on a listener whose handler spawns a goroutine per connection.
+- Pattern: Counting inside the handler lets a flood create unbounded goroutines before any check runs; counting in two places (accept + handler) leaks or double-releases on error paths, silently shrinking or inflating the cap.
+- Do instead: Claim the slot in the accept loop with a non-blocking semaphore before spawning; refuse over-cap by closing before any protocol bytes; exactly one release per acquire, owned by either the handler's defer or the shutdown-raced-accept branch, never both. Fresh limiter per listener generation so a restart cannot be stranded below cap by the previous generation's accounting. Count and log-sample refusals so a flood cannot flood the log.
+- Why: The cap must bound the resources the flood consumes — goroutines first — and single-owner release keeps the accounting exact.
+
+## [iw-100] Truncated answers need a same-question retry on the reliable transport
+
+- Trigger: A UDP request/response protocol with a truncation signal (DNS TC bit, size-capped replies) where the client serves whatever arrived.
+- Pattern: Truncated answers are silently treated as complete: missing records, wrong negative conclusions, and failures that look like the server's fault. Retrying naively can also double-apply or accept a mismatched reply.
+- Do instead: On the truncation signal, re-issue the identical question over the reliable transport (TCP), validate the reply against the original question/transaction, and only then serve it; bound the retry (one attempt, same deadline budget) and name the failure if it also fails.
+- Why: Truncation is the protocol telling you the answer is incomplete; serving it anyway converts a designed fallback into silent data loss.
