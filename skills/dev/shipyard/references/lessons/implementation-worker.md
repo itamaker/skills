@@ -267,6 +267,15 @@ lessons:
   - id: iw-089
     added: 2026-12-18
     status: active
+  - id: iw-090
+    added: 2026-12-18
+    status: active
+  - id: iw-091
+    added: 2026-12-18
+    status: active
+  - id: iw-092
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -897,3 +906,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: A just-closed stream's connection may not have turned idle yet when CloseIdleConnections runs, so the retired socket lingers; and retirement keyed on "not equal to current generation" lets a lagging dispatch evict a newer pool.
 - Do instead: Account established streams (increment before handout, decrement once on close) and close the underlying connection when the count reaches zero; retire only entries older than the current generation and re-read the generation at retirement time instead of trusting the notification argument. Test idle-close with no dispatch, established-stream survival, and fresh dial beside it.
 - Why: Deterministic retirement needs ownership accounting, not a best-effort idle sweep.
+
+## [iw-090] Generation-keyed pool replacement must be compare-and-retire, not not-equal
+
+- Trigger: A pooled transport keyed by a monotonic generation/authority counter, where dispatch reads the generation, then takes a lock to install or reuse a pool.
+- Pattern: Replacing the installed pool whenever the dispatch generation differs from the installed one lets a lagging dispatch — one that read the old generation and stalled before the lock while a switch retired the old pool and a newer dispatch installed the new one — treat the new pool as retired, close its idle connections, and install an old-generation clone. Each switch under concurrent traffic can churn pools and force redials, and the failure needs a gated interleaving to reproduce.
+- Do instead: Replace only on a strictly newer generation; keep the installed generation as a high-water mark even after retirement drops the pool; a stale read re-reads the generation and retries as a current dispatch (bounded retries, request context checked, then adopt-installed or private-throwaway fallback — never retire a newer pool). Reproduce with a gated generation source holding one dispatch at its stale read, asserting server-side accepted/closed counts.
+- Why: Not-equal conflates older with newer; only an ordering comparison distinguishes a lagging dispatch from a switch.
+
+## [iw-091] Tracking only the most recent underlying connection makes pool retirement best-effort
+
+- Trigger: A shared transport/pool that dials multiple underlying connections over its life (per-connection stream caps, dead-connection replacement), with retirement that closes "the" underlying connection plus an idle sweep.
+- Pattern: All but the last dial are reachable only through the idle sweep, which races connections that have not yet turned idle after their last stream closed — retired sockets linger past the authority switch they were meant to end at.
+- Do instead: Register every dial in a per-entry set via the dial closure the transport retains; wrap connections so Close unregisters idempotently whoever closes them; retirement closes the whole set when no streams are established and drains it at last stream close otherwise; cap the set with a named refusal. Preserve optional interfaces the transport asserts (TLS state) and close the raw socket first when a wrapper would hide the force-close path.
+- Why: Deterministic retirement requires owning every socket the pool ever dialled, not the most recent one.
+
+## [iw-092] Early returns in a RoundTripper must still close the request body
+
+- Trigger: Adding pre-wire early returns (context cancelled, generation retry exhausted, admission refusal) to a custom http.RoundTripper that otherwise delegates to a real transport.
+- Pattern: The delegated path closes the request body; the new early return does not, violating the RoundTripper contract that http.Client relies on — it will not close the body itself after a send error. In-tree bodies are usually in-memory readers, so nothing visibly leaks and tests pass.
+- Do instead: Nil-guard and close req.Body on every return path that does not delegate, and pin it with a tracking ReadCloser assigned directly to req.Body (constructors wrap it and hide the close).
+- Why: Contract obligations attach to the interface, not to the paths that happen to reach the wire.

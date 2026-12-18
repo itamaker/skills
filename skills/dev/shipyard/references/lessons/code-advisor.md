@@ -69,6 +69,9 @@ lessons:
   - id: ca-023
     added: 2026-12-18
     status: active
+  - id: ca-024
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -237,3 +240,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The code resolves the default hostname with a real resolver before opening the stubbed socket, so the test still emits real DNS queries — hermeticity claims based on the socket stub alone are false, and the leak is invisible in assertions.
 - Do instead: Trace the full path from test entry to first packet, including default hostnames and resolver construction; require stubbed sites to also pin IP literals (resolution short-circuits) or inject a resolver seam, and document at the seam that a socket stub alone is insufficient.
 - Why: Network contact starts at resolution, not at connect; a stub boundary must cover everything before the first packet.
+
+## [ca-024] Literal-skip shortcuts must match the old resolver's family semantics
+
+- Trigger: Reviewing a seam/stub lane that short-circuits resolution for IP-literal hosts so stubbed tests never resolve for real, claiming nil-default production equivalence.
+- Pattern: The skip accepts any parsed IP, but the production resolver it bypasses was family-restricted (for example IPv4-only lookup), so an other-family literal that used to error now succeeds and the probe proceeds over a family the code elsewhere documents as unsupported. Equivalence claims pass because tests only cover the intended family.
+- Do instead: Probe literals of every family and form (plain, mapped, zoned) against the old resolver path and require the skip condition to accept exactly the set the old path would have returned; pin the rejected family in a test on both stubbed and nil-default paths. Also check that forwarding of the new seam through delegation layers has a test that would fail if the forwarding line were deleted — literal fixtures can mask a missing forward.
+- Why: A shortcut is equivalent only over the input set where both paths agree; family is part of that set.
