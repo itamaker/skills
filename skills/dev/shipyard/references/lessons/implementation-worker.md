@@ -249,6 +249,12 @@ lessons:
   - id: iw-083
     added: 2026-12-18
     status: active
+  - id: iw-084
+    added: 2026-12-18
+    status: active
+  - id: iw-085
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -837,3 +843,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Every declared cap passes, yet an input with the maximum records each carrying a distinct key allocates one inner map per key — hundreds of bytes per holder, hundreds of MiB total — defeating the lane's stated anti-amplification purpose. The distinct-key dimension is invisible because no cap names it.
 - Do instead: Enumerate every allocation whose count is input-controlled (lines, records, values, intervals, distinct keys, distinct categories) and cap each by name, checked before the allocation it guards, with headroom measured against genuine data. Test rejection at cap+1 distinct keys with all other caps untouched.
 - Why: Amplification lives in whichever dimension is uncapped; a cap list is complete only when it covers every input-controlled allocation count.
+
+## [iw-084] A cache bound on source length does not bound compiled size; estimators must charge every dispatch copy
+
+- Trigger: Caching compiled artifacts of untrusted patterns/programs (regexes, templates, queries) with entry-count and source-byte caps, claiming a retained-memory bound.
+- Pattern: Compilers expand compact source superlinearly (counted repeats unroll, dispatch/first-set tables copy per trailing instruction, loop-back edges copy the body first-set into every trailing pass-through). A few hundred source bytes can retain megabytes per entry, so entry cap times source cap understates worst case by orders of magnitude — and merely linting/checking an imported config populates the cache. Hand-rolled size estimators miss whichever copy site is not charged: repeat expansion, alternation prefix merges, loop-back edges, and wrappers (capture groups) that truncate the trailing-instruction count they propagate.
+- Do instead: Gate caching on an estimated expanded size computed from the parsed tree (repeats multiply subtree, concat/alternation sum, trailing pass-through instructions charged per following/loop-back first-set, every wrapper propagates its body's trailing count), saturating arithmetic, over-estimate compiles uncached with unchanged semantics. Calibrate against measured retained heap for adversarial shapes, including wrapper-wrapped variants of each shape, and state the bound math (entries times per-entry budget) in the header only once probes back it.
+- Why: Retention is a property of the compiled form; a bound that does not model expansion and dispatch copies is documentation, not enforcement.
+
+## [iw-085] Pool keyed without the resolution authority reuses connections across authority switches
+
+- Trigger: Long-lived HTTP clients whose dialer resolves through a switchable authority (profile/config-selected resolver, tenant, generation), with idle connection pooling.
+- Pattern: The dial path is authority-correct, but pool reuse never re-dials, so after a switch new requests silently ride connections dialled under the previous authority until idle timeout — a correctness/security leak invisible to dial-path tests. The same shape hides in redirect hops, retries, and switch-back-to-previous-authority (retired pool resurrection).
+- Do instead: Key pools by the authority generation captured at dispatch (monotonic, so retired pools are unreachable), close retired idle connections when in-flight bodies complete, and test authority A to B to A with distinct loopback servers and accepted-connection counts proving reuse within, fresh dial across, and no resurrection. Audit sibling clients (probes, fetchers, shared transports) for the same pooling shape and document residuals by name.
+- Why: Authority must bound reuse, not just dialling; a pool is part of the trust boundary.

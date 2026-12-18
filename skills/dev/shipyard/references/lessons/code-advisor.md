@@ -63,6 +63,9 @@ lessons:
   - id: ca-021
     added: 2026-12-18
     status: active
+  - id: ca-022
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -217,3 +220,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The skip is wired only where the fix was motivated (chmod denied), while sibling error sites — open, stat, readdir, lstat — still propagate; an already-correct-but-unreadable directory never reaches chmod, fails to open, and bricks every subsequent start, the exact failure the skip was meant to prevent. A second shape: deterministic bounded selection (smallest-N) implemented by re-sorting on every batch arrival, quadratic-ish on a hostile huge directory.
 - Do instead: Enumerate every error return in the walk and demand a skip-vs-fail verdict per site and per entry class (root vs non-root, permission vs other); probe the already-conforming-but-inaccessible entry, not only the non-conforming one. For bounded selection, check sort frequency against arrival batch size and require a watermark or heap so retained memory and sort count stay O(budget).
 - Why: Hardening that fails closed on foreign data converts a planted entry into a permanent denial of service; completeness is a property of all error sites, not the one that was patched.
+
+## [ca-022] Silent-truncation fixes need normalization-variant probes, not just the reported spelling
+
+- Trigger: Reviewing a fix for silently truncated security config (list values split by a field separator, stray tokens ignored), where the fix warns on stray-shaped tokens.
+- Pattern: The reported spelling warns, but sibling spellings the grammar also accepts — individually quoted items, single quotes, whitespace inside quotes, padding remnants split at '=' — still truncate silently, because shape checks normalize less than the real parser does (quote stripping, per-item trim). Each narrow re-review finds one more spelling.
+- Do instead: Probe the full normalization matrix the parser applies (quote forms, inner/outer whitespace, separator remnants, positional-field exclusion) against the warning path in one pass, and require the shape check to normalize exactly as the value parser does. Pin every variant in tests, plus no-false-positive cases (quoted positional secrets, legit quoted values).
+- Why: A warning that covers one spelling of a silent downgrade leaves the downgrade; equivalence with parser normalization is the actual invariant.
