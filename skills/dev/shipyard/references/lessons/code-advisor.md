@@ -84,6 +84,9 @@ lessons:
   - id: ca-028
     added: 2026-12-19
     status: active
+  - id: ca-029
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -287,3 +290,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The exact reported inputs pass, but the fix introduces its own residual in the same class: an exemption keyed on charset that a differently-encoded secret satisfies, a chain-walk loop that is quadratic on repeats of the trigger word, a death path that drops a queued signal when the loop is outside its select. Accepting on the original inputs ships the residual.
 - Do instead: Generate close variants of the original failing input (encodings, terminators, password bytes, repeat counts, interleavings with the loop busy elsewhere), measure scaling on repeats of the trigger, and require regression tests for the variants found. Confirm test sensitivity by checking the new test fails without the fix.
 - Why: Fixes reshape the boundary; the nearest leak is usually adjacent to the new code, not the old.
+
+## [ca-029] Memoized chain walks still rescan the final element per trigger
+
+- Trigger: Reviewing a scanner that memoizes chain-end/lookahead positions to claim linear time.
+- Pattern: The walk is memoized but the verdict on the chain-final element (secret-like, valid, expensive predicate) re-runs for every trigger in the chain against the same final element, restoring quadratic behaviour when that element is long; the linear test uses a short final element and misses it.
+- Do instead: Probe scaling with repeats of the trigger plus a long final element, and require the verdict memoized per element index alongside the chain memo, with a long-final-element linear test.
+- Why: Linearity must hold for every per-trigger cost, not only the traversal.

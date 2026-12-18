@@ -330,6 +330,12 @@ lessons:
   - id: iw-110
     added: 2026-12-19
     status: active
+  - id: iw-111
+    added: 2026-12-19
+    status: active
+  - id: iw-112
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1107,3 +1113,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Receive-buffer overflow is reported as an error return from recv, not as the in-band error message the code handles, so exactly during a heavy burst the reader logs once and exits — the source is dead until restart, silently degrading to manual-only. A zero-length read treated as "no change" busy-loops the same way.
 - Do instead: Treat the overflow errno as a change signal and keep reading (optionally enlarge the receive buffer; do not suppress the error if it is your only overflow notice), and treat zero-length reads as terminal. Test with a stub returning the overflow error and a socketpair peer-close, not only synthetic in-band datagrams.
 - Why: The failure mode arrives precisely when the signal matters most, and in-band handling gives false confidence it is covered.
+
+## [iw-111] Moving work off the handler goroutine moves it out of panic recovery
+
+- Trigger: Parallelizing per-item probes/workers that previously ran inline in a request handler with per-request panic recovery.
+- Pattern: The bounded-parallel version is faster and cancellable, but a panic in any spawned goroutine (parser on hostile input, a seam returning a nil handle) now crashes the whole process instead of failing one request; semi-untrusted list inputs multiply the exposure.
+- Do instead: Register a recover defer in every spawned goroutine (last registered, so it runs before semaphore release and WaitGroup done), convert the panic to that item's error entry with no side-effect recording, and guard nil handles from seams before use. Test with a panicking stub and a sibling that must still succeed.
+- Why: Panic containment is a property of the execution context; changing concurrency structure silently revokes it.
+
+## [iw-112] A weakened variant path must be at least as strong as the baseline it varies
+
+- Trigger: Adding a tolerant variant to a matcher/redactor (extra whitespace, alternate separators, joined spellings) beside the strict baseline form.
+- Pattern: The variant path re-implements the checks with extra gates (host shape, blank count, charset run) and ends up weaker than the baseline: inputs the strict form catches leak through the tolerant form, and each review round finds another gate.
+- Do instead: When context proves the shape (e.g. a scheme authority precedes), drop the variant-only gates and judge by the baseline criteria; generate a parity matrix (variant × baseline dimensions) asserting the variant never masks less than the baseline, while prose/lookalike guards stay pinned visible.
+- Why: Tolerance should only widen acceptance of the shape, never narrow the protection.
