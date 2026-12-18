@@ -78,6 +78,9 @@ lessons:
   - id: ca-026
     added: 2026-12-18
     status: active
+  - id: ca-027
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -267,3 +270,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Dispatch refuses, but an API/MCP/UI setter still accepts and stores the bad value (or echoes it back unquoted into logs), so the invalid state persists and every later request fails confusingly instead of the configuration being rejected up front.
 - Do instead: Enumerate every surface that can set the value (config load, API, MCP tool, UI form, replay/import) and require the same validation on each, with named errors; check echo paths for quoting/redaction of the rejected value.
 - Why: Validation at one surface is a partial invariant; stored invalid state outlives the request that created it.
+
+## [ca-027] Audit the twin front door for every fixed surface
+
+- Trigger: A fix lands in one API surface (HTTP handler, CLI, RPC tool set) while a parallel surface implements the same operation with its own copy of the logic.
+- Pattern: The twin keeps the original vulnerability (non-atomic write, unbounded cache, raw echo) and users reach it through the other door; the fix report claims the operation is safe unqualified.
+- Do instead: Grep for duplicate implementations of the fixed operation across all surfaces before GO; either fix the twin in the same round or record it as an explicit follow-up and qualify the claim.
+- Why: Security properties belong to the operation, not to one entry point.

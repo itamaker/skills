@@ -300,6 +300,15 @@ lessons:
   - id: iw-100
     added: 2026-12-18
     status: active
+  - id: iw-101
+    added: 2026-12-18
+    status: active
+  - id: iw-102
+    added: 2026-12-18
+    status: active
+  - id: iw-103
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1007,3 +1016,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Truncated answers are silently treated as complete: missing records, wrong negative conclusions, and failures that look like the server's fault. Retrying naively can also double-apply or accept a mismatched reply.
 - Do instead: On the truncation signal, re-issue the identical question over the reliable transport (TCP), validate the reply against the original question/transaction, and only then serve it; bound the retry (one attempt, same deadline budget) and name the failure if it also fails.
 - Why: Truncation is the protocol telling you the answer is incomplete; serving it anyway converts a designed fallback into silent data loss.
+
+## [iw-101] Cache byte accounting must clone substrings or charge the backing store
+
+- Trigger: A bounded cache measures retained size by summing len() of parsed string fields that are substrings of a large input body.
+- Pattern: Dropped lines (comments, blanks) stay alive in the shared backing string, so measured bytes undercount real retention by orders of magnitude and the cap is defeatable with padding.
+- Do instead: Clone every retained field at parse/store time (or charge the full source length), and regression-test with a padded body asserting both measured bytes and heap growth stay bounded.
+- Why: A cap that measures views instead of ownership bounds nothing.
+
+## [iw-102] Overlapping redaction pieces must be cut as a union, not sequentially
+
+- Trigger: Two scrubbing passes where one removes sub-pieces of a credential and another removes the whole credential in an alternate (encoded/equivalence-class) form.
+- Pattern: Whichever pass runs first fragments the other pass's match: sub-piece-first breaks the whole-form match, whole-first breaks pieces that contain the credential as a substring; the remainder leaks either way.
+- Do instead: Put every piece and whole form into one canonical set and cut the union of all matched spans in a single sweep; add overlap regressions in both containment directions.
+- Why: Sequential removal is order-sensitive exactly where forms overlap; union cutting is not.
+
+## [iw-103] Bounded diagnostic text must account for growth during sanitizing
+
+- Trigger: Untrusted text (panic values, error strings) is pre-capped, then transformed by decoders/redactors before a final length cap.
+- Pattern: Transformations can grow the text past the pre-cap and assemble a sensitive fragment longer than any bound keyed to the input size; a fragment split at the cap also survives because it no longer matches the full secret.
+- Do instead: Bound work at every stage, strip cap-boundary fragments after each stage, and check suffixes against secrets without assuming post-transform length equals input length; test removable-filler splits and growth-assembled fragments.
+- Why: Caps keyed to input size do not bound what intermediate stages can assemble.
