@@ -60,6 +60,9 @@ lessons:
   - id: ca-020
     added: 2026-12-18
     status: active
+  - id: ca-021
+    added: 2026-12-18
+    status: active
 ---
 
 # Code-advisor lessons
@@ -207,3 +210,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Two misses recur. (1) The checker validates the first occurrence of a duplicated key while the reader's map makes the last occurrence live — warning on a shadowed value and missing the malformed live one. (2) Warning redaction strips credentials only in URL form (scheme://user:pass@host?token=) while the bare form (user:pass@host, host?token=) and credential-bearing paths echo verbatim into check/import/editor surfaces.
 - Do instead: Probe duplicate keys in both orders against the reader's actual precedence (first-wins vs last-wins per section), and probe the echo with every credential shape the value grammar tolerates — bare, URL, path-token, query, fragment. Require redaction to keep only the recognisable non-secret parts (scheme/host/port).
 - Why: A validator that checks a different value than the runtime uses, or leaks through its own diagnostics, converts a safety lane into a false-negative and a disclosure channel.
+
+## [ca-021] Fail-closed hardening walks: classify every error site, not just the mutating one
+
+- Trigger: Reviewing a permission-tightening or cleanup walk over a pre-existing tree that skips foreign/unreadable entries at the chmod site so one bad entry cannot brick startup.
+- Pattern: The skip is wired only where the fix was motivated (chmod denied), while sibling error sites — open, stat, readdir, lstat — still propagate; an already-correct-but-unreadable directory never reaches chmod, fails to open, and bricks every subsequent start, the exact failure the skip was meant to prevent. A second shape: deterministic bounded selection (smallest-N) implemented by re-sorting on every batch arrival, quadratic-ish on a hostile huge directory.
+- Do instead: Enumerate every error return in the walk and demand a skip-vs-fail verdict per site and per entry class (root vs non-root, permission vs other); probe the already-conforming-but-inaccessible entry, not only the non-conforming one. For bounded selection, check sort frequency against arrival batch size and require a watermark or heap so retained memory and sort count stay O(budget).
+- Why: Hardening that fails closed on foreign data converts a planted entry into a permanent denial of service; completeness is a property of all error sites, not the one that was patched.

@@ -243,6 +243,12 @@ lessons:
   - id: iw-081
     added: 2026-12-18
     status: active
+  - id: iw-082
+    added: 2026-12-18
+    status: active
+  - id: iw-083
+    added: 2026-12-18
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -817,3 +823,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The declared-size checks all pass review, yet a peer streaming bytes with no newline accumulates without limit — especially where the socket deadline was cleared after an earlier phase, so nothing cuts it off. The same shape hides in every sibling parser (plain and encrypted variants, request and response heads).
 - Do instead: Use a bounded line reader (fragment loop that fails as soon as the cumulative length crosses the limit, preserving read-until-newline EOF semantics for partial lines) at every framing/head site, with per-line limits drawn from the remaining total budget so exact-cap messages still parse. Grep for unbounded line reads across all parser variants, not just the one the ticket touched. Test endless-line rejection with consumption bounded by limit plus one buffer.
 - Why: Bounds must hold during accumulation, not after it; a post-hoc check on an unbounded buffer is documentation, not enforcement.
+
+## [iw-082] An idle-deadline wrapper around a single large Write is a total cap, not a progress bound
+
+- Trigger: Adding a stall/idle timeout to a connection pump by arming a deadline inside a wrapping conn's Read/Write, where the caller writes a whole buffered body in one or two Write calls.
+- Pattern: Reads re-arm constantly (small buffer fills), so the bound measures stalls; the single large Write arms once, so a slow-but-progressing drain past the bound is truncated mid-body — the exact transfer the documented "never cut for total duration" contract promised to keep, and a regression versus no deadline. No write-side test exists because the read side was the motivating case.
+- Do instead: Chunk inside the wrapper's Write (fixed piece size, re-arm per piece, accumulate partial counts, ErrShortWrite on short nil-error piece) so the bound measures progress on both directions; test slow-drain completion past the bound, stall timeout with partial count, and partial-write semantics. Audit every caller write shape (head+body, 100-continue) against the wrapper contract.
+- Why: A deadline armed once per call bounds call duration; only re-arming per unit of progress bounds stalls.
+
+## [iw-083] Caps on records and values do not bound distinct-key map allocation
+
+- Trigger: Bounding parse memory of an untrusted dataset with caps on lines, records, expanded values, and output intervals, while the parser also builds a map keyed by a per-record identifier with a fresh inner collection per distinct key.
+- Pattern: Every declared cap passes, yet an input with the maximum records each carrying a distinct key allocates one inner map per key — hundreds of bytes per holder, hundreds of MiB total — defeating the lane's stated anti-amplification purpose. The distinct-key dimension is invisible because no cap names it.
+- Do instead: Enumerate every allocation whose count is input-controlled (lines, records, values, intervals, distinct keys, distinct categories) and cap each by name, checked before the allocation it guards, with headroom measured against genuine data. Test rejection at cap+1 distinct keys with all other caps untouched.
+- Why: Amplification lives in whichever dimension is uncapped; a cap list is complete only when it covers every input-controlled allocation count.
