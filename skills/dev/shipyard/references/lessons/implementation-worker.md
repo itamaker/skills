@@ -378,6 +378,12 @@ lessons:
   - id: iw-126
     added: 2026-12-19
     status: active
+  - id: iw-127
+    added: 2026-12-19
+    status: active
+  - id: iw-128
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1267,3 +1273,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Per-mode sealing branches leave one mode or header placement plaintext; on handshake failure, cleanup races produce cancellation/closed-pipe errors that mask the real cause, and wrapped URL errors leak session identifiers into connect errors.
 - Do instead: Run the handshake at a single choke point before any header byte, carry sealed bytes opaquely through every mode, validate before sending, and sanitize the reportable error: drop teardown cancellation, strip URL wrappers to the inner cause, prefer a genuine early transport failure over the closed-pipe it caused. Prove sealing on raw bytes as received by the peer, not by round-tripping own code.
 - Why: Plaintext fallback and error masking are both silent; only wire-level assertions and error-shape tests catch them.
+
+## [iw-127] A bounded parser must not return a partial spelling as success
+
+- Trigger: A name/record parser with a step guard against pointer loops or chains, whose result feeds a trust or identity comparison.
+- Pattern: Pointer steps charge no length, so the length bound never trips; guard exhaustion or past-end reads return the gathered prefix with nil error, and a prefix plus a loop spells exactly the trusted name while the true name is longer or unterminated.
+- Do instead: Succeed only on the explicit terminator; guard exhaustion, past-end, clamped fields, and truncated pointers are errors. Bound container fields (declared length) by an inline-fit check before reading, so borrowed bytes past the container can neither spell a value nor fail the whole message. Test prefix-plus-loop, over-guard chains, and jumped-to unterminated fragments.
+- Why: A partial parse that compares equal to a trusted value is a forgery primitive, even when direct spoofing exists; the stated invariant must hold for every malformed shape.
+
+## [iw-128] Diagnostic notes are an echo surface: scrub before unauthenticated sinks
+
+- Trigger: A describe/status note assembled from configuration parse errors, echoed into an error response body and a log line.
+- Pattern: The note embeds the raw configured value (URL with userinfo and secret path), so a lane that scrubs every upstream error still leaks through the not-implemented branch to unauthenticated local clients; scrubbing the target field in the same log line hides the gap.
+- Do instead: Run the note (and any fallback naming profile-controlled values) through the same scrubber before every sink, and drive a credentialed malformed value through the real handler asserting body and logs are clean. Classify authenticated surfaces that can already read the full config as documented residuals, not blockers.
+- Why: Echo safety is per-sink and per-audience; the least-authenticated sink decides.

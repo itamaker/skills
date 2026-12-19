@@ -102,6 +102,9 @@ lessons:
   - id: ca-034
     added: 2026-12-19
     status: active
+  - id: ca-035
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -347,3 +350,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Adjacent return points in the same function return the same recorded error raw, so the leak class survives one branch over; the lane's tests only cover the sanitized path.
 - Do instead: Grep every return of the shared error value and every wrapper type that can carry the secret (URL errors, recorded upload errors), classify each as sanitized or residual, and require the residuals be named with a follow-up even when pre-existing.
 - Why: The fix proves the class matters; leaving sibling paths unnamed reopens it silently.
+
+## [ca-035] Probe refusal accounting separately from completion accounting
+
+- Trigger: Reviewing a concurrency cap with a bounded pending queue for completions and refusals.
+- Pattern: Refusals share the completion queue counter, so undelivered completions let later calls past the cap (or throw instead of refusing via callback) on the synchronous path while the async path looks correct.
+- Do instead: Require separate counters, exactly-once slot release on every exit (delivery, expiry, panic, double callback), and tests that saturate with undelivered completions before probing the next refusal on each transport shape.
+- Why: Caps fail at the accounting seams between delivery modes, not in the happy path.
