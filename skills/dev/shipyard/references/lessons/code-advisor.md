@@ -90,6 +90,9 @@ lessons:
   - id: ca-030
     added: 2026-12-19
     status: active
+  - id: ca-031
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons

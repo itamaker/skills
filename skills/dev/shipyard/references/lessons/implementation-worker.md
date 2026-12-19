@@ -348,6 +348,15 @@ lessons:
   - id: iw-116
     added: 2026-12-19
     status: active
+  - id: iw-117
+    added: 2026-12-19
+    status: active
+  - id: iw-118
+    added: 2026-12-19
+    status: active
+  - id: iw-119
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
