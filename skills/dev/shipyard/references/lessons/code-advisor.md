@@ -120,6 +120,9 @@ lessons:
   - id: ca-040
     added: 2026-12-19
     status: active
+  - id: ca-041
+    added: 2026-12-20
+    status: active
 ---
 
 # Code-advisor lessons
@@ -407,3 +410,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Reviewing the logic and accepting the claim, while the compiler (escape analysis, inlining limits) or a count-only test quietly contradicts it.
 - Do instead: Check escape analysis or benchmarks yourself, and require the pinning test to measure the claimed quantity (bytes for allocation claims, scaling for complexity claims) with thresholds the old code would fail.
 - Why: A false performance claim with a green test is worse than no claim: the next reader optimizes around a property that does not hold.
+
+## [ca-041] Audit value-keyed memo validation for ABA poisoning
+
+- Trigger: A diff memoizes an index/map built from shared state and validates captures by source-value equality (text, hash) sampled before and after the build.
+- Pattern: Reviewing single-switch and equal-value-reload cases, which pass, while a double switch A-B-A inside the capture window validates a B-built structure under A's key indefinitely.
+- Do instead: Ask what distinguishes two visits to the same value; require a monotonic load generation bumped inside the swap itself in every key/hit/validation, verify counter-vs-value ordering under the lock (never new value with old generation), and check hit paths and fold/update paths carry the stale generation so they self-reject.
+- Why: Indefinite poisoning from a millisecond window is exactly the failure value-equality validation cannot see; severity is set by persistence, not window size.

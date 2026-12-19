@@ -426,6 +426,12 @@ lessons:
   - id: iw-142
     added: 2026-12-19
     status: active
+  - id: iw-143
+    added: 2026-12-20
+    status: active
+  - id: iw-144
+    added: 2026-12-20
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1427,3 +1433,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Separator bytes inside a field shift the boundary, so distinct tuples hash identically and a distinct event is silently suppressed as a duplicate.
 - Do instead: Hash each field length-prefixed (fixed-width length, then bytes) and numeric fields fixed-width, streaming large fields in chunks so no concatenation copy is needed. Pin chunk boundaries against an independent reference stream.
 - Why: A separator join is not an injective encoding when fields can contain the separator; length prefixes make collisions require breaking the hash itself.
+
+## [iw-143] Value-keyed memo validation is ABA-vulnerable; key by load generation too
+
+- Trigger: A memo/index captured from shared state is validated by comparing the source value (exact text, hash, name) before and after the capture build.
+- Pattern: The source can switch A to B and back to byte-identical A during the build window; both readings name A, so an index built from B validates under A's key and persists wrong until the value next changes.
+- Do instead: Bump a monotonic counter inside the state-swap operation itself (every load, equal value included, ordered before the value swap under the same lock) and include it in every memo key, hit check, and capture validation. Pin with a deterministic A-B-A interleaving test; mutation-check by dropping the counter from the conditions.
+- Why: Value equality proves the endpoints match, not that the capture saw that value; only a generation that never repeats distinguishes the two visits to A.
+
+## [iw-144] Close stale-apply races by re-reading under the publish lock, not by refusing
+
+- Trigger: An operation reads a cached body outside locks, then applies it, while a concurrent publish (apply+store under a lock) can land a newer generation between read and apply.
+- Pattern: The stale generation overwrites the newer publish, leaving live state and cache disagreeing; adding a generation check that refuses turns a benign race into a user-visible failure.
+- Do instead: Re-read the cache and apply inside one critical section of the same lock every publish takes, so the operation linearizes against publishes and applies whichever generation is current; a body removed before the section reports the existing not-cached outcome. Document that host callbacks now run lock-held, and check test doubles that assumed the unlocked call.
+- Why: Re-reading preserves the operation's intent (apply the current body) with no new failure mode; the lock already serializes publishers, so joining it is the whole fix.
