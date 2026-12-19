@@ -357,6 +357,12 @@ lessons:
   - id: iw-119
     added: 2026-12-19
     status: active
+  - id: iw-120
+    added: 2026-12-19
+    status: active
+  - id: iw-121
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1197,3 +1203,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The scan re-derives line classification and drifts from the parser: directive lines the parser skips get named malformed, bracket-prefixed entry names that parse live get named bad headers, and a problem reported by both resolver and scan is named twice on combined paths.
 - Do instead: Derive skip rules and entry shapes from the parser's own semantics (same prefixes, same section kinds), probe live-parse shapes that look malformed, and make combined warning lists exactly-once by count-aware dedupe at every combine site, with resolver-level tests.
 - Why: Spurious warnings train users to ignore the real ones; accuracy is the feature.
+
+## [iw-120] Normalize cap sentinels at construction, not at every branch
+
+- Trigger: A size/budget parameter where zero means one mode (live/unlimited-with-wire-bound) and positive means capped, with branches keying variously on `== 0`, `<= 0`, and `> 0`.
+- Pattern: One outlier branch treats negative as capped-mode or skips the wire bound entirely, so an untested negative input buffers without bound while every existing caller (0 or positive) behaves.
+- Do instead: Normalize the sentinel once in the constructor (negative to the single live value), make every branch key on the normalized form, audit adjacent caps for the same mismatch class, and pin equivalence of {0, -1, -cap} across all modes in tests.
+- Why: Sentinel semantics enforced at one choke point cannot drift branch by branch.
+
+## [iw-121] Pool shared transports by trust mode, never across it
+
+- Trigger: Per-query HTTP transport/client construction (clone-and-discard) causing a handshake per lookup and an idle-connection leak paced by query rate.
+- Pattern: Naively sharing one transport pools connections across verification modes, so a connection established without authentication can later serve a strict query to the same host.
+- Do instead: Key shared transports solely by the trust-relevant inputs (verification mode), bound idle pools, keep per-request policy (redirects, timeouts, credential stripping) on the per-query client, and verify pooling granularity (per scheme/host/port, including HTTP/2) before claiming no cross-authority reuse. Pin with transport-identity and one-connection-reuse tests.
+- Why: Connection reuse is a trust decision; the pool key is the security boundary.

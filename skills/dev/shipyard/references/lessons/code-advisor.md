@@ -93,6 +93,9 @@ lessons:
   - id: ca-031
     added: 2026-12-19
     status: active
+  - id: ca-032
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -317,3 +320,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Tests cover the malformed shapes the lane names, but not shapes that parse live yet look malformed (bracket-prefixed names, directive comments), nor paths where two reporters' warnings combine — false positives and double naming ship while every lane test passes.
 - Do instead: Probe with entries that are valid but visually malformed, directive variants the parser skips, and the combined load path (resolver plus scan) asserting exactly-once naming; require regression tests at the combine site, not only the unit scan.
 - Why: Warning accuracy is only observable where parser, scan, and combiner meet.
+
+## [ca-032] Per-item caps do not bound aggregate accumulation
+
+- Trigger: Reviewing a lane that caps each file/record/name read or accepted, in a walk or store that accumulates many items in memory or state.
+- Pattern: Every individual item passes its cap while the aggregate (directory walk, repeated capped requests, never-pruned state entries) grows without bound; lane tests assert per-item refusal and miss the sum.
+- Do instead: Ask what bounds the total at every accumulation site the lane touches, require a running-total cap or a documented residual with a named follow-up, and probe with many at-cap items rather than one over-cap item.
+- Why: Resource bounds compose multiplicatively; the exploitable quantity is the sum, not the item.
