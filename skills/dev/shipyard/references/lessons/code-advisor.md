@@ -129,6 +129,9 @@ lessons:
   - id: ca-043
     added: 2026-12-20
     status: active
+  - id: ca-044
+    added: 2026-12-20
+    status: active
 ---
 
 # Code-advisor lessons
@@ -437,3 +440,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Passing locally and under race, while a goroutine delayed past the sleep under load arrives after the state moved and the assertion fails spuriously; the sleep duration becomes an unowned timing assumption.
 - Do instead: Prefer hook-held deterministic pins (hold the leader/build open, signal arrival, assert while held). Where a negative assertion cannot be made deterministic, record it as an accepted residual with the exact interleaving that flakes, so a future failure is triaged as known instead of re-investigated.
 - Why: Negative timing assertions fail in the direction of false alarms; naming the interleaving up front keeps CI signal trustworthy.
+
+## [ca-044] Check the sibling surface the lane did not touch
+
+- Trigger: A lane bounds or validates one implementation of an interface (one store, one leg, one twin) and claims the surface is covered.
+- Pattern: A second implementation reachable through a fallback (empty config root, alternate backend, direct construction) keeps the old unbounded or unvalidated behavior; the claim holds only on the path the tests exercise.
+- Do instead: Enumerate every production implementation and every construction path of the interface, including fallback/default branches, and verify each carries the bound or is documented as caller-owned. Require a test through the fallback path, not just the primary.
+- Why: Fallback paths are production paths with worse testing; a bound that stops at the primary implementation is a claim, not a property.

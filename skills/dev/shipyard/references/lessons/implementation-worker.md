@@ -450,6 +450,18 @@ lessons:
   - id: iw-150
     added: 2026-12-20
     status: active
+  - id: iw-151
+    added: 2026-12-20
+    status: active
+  - id: iw-152
+    added: 2026-12-20
+    status: active
+  - id: iw-153
+    added: 2026-12-20
+    status: active
+  - id: iw-154
+    added: 2026-12-20
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1507,3 +1519,31 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Unbounded waiters pile onto a slow build, a panicking leader leaves waiters blocked forever, and updates folded during the build are applied twice or lost at install.
 - Do instead: Cap waiters per flight, joins per caller, and pending folds, with excess or different-key callers building privately; the leader finishes the flight (waking waiters to bounded-retry, then private build) before re-panicking; folds recorded on the flight apply exactly once at install only when the fold chain accounts for every generation step since capture.
 - Why: Coalescing trades duplicate work for a waiting crowd; without caps and panic-safe flight completion it converts a performance issue into a deadlock and correctness issue.
+
+## [iw-151] Audit the twin path that skipped the earlier fix
+
+- Trigger: A bound, rotation, or validation exists on one transport/leg/backend (datagram path, direct leg, one twin implementation) and a sibling path shares the underlying counter, framing, or store.
+- Pattern: The fixed path proves the hazard was understood, so reviewers assume the sibling is covered; it is not — the same wrap, verbatim-framing, or unbounded-store bug survives on the path nobody re-audited.
+- Do instead: When fixing one path, grep for every sibling sharing the mechanism (same counter width, same header synthesis, same store interface) and either apply the same guard or document why that path cannot reach the hazard. Share the limit/constant so thresholds cannot drift.
+- Why: Sibling paths are where understood hazards hide; the earlier fix is evidence of the threat model, not of coverage.
+
+## [iw-152] Expanding a guessable-credential class expands what logs may quote
+
+- Trigger: Widening a weak/guessable credential classifier (more spellings, decorations, or forms now count as guessable) while a warning or error quotes the credential value.
+- Pattern: Quoting was safe when guessable meant the value itself was public knowledge; the widened class includes values whose entropy lives in the decoration, so the warning now logs a real secret.
+- Do instead: When widening any credential classification, grep every log/error/warning that interpolates the credential and drop the value, keeping only the actionable context (address, setting name). Pin with a test that the warning contains none of the secret-bearing forms.
+- Why: Classification changes silently change the disclosure surface of every existing message that prints the value.
+
+## [iw-153] Warning-only checks must be cheaper than the typo they catch
+
+- Trigger: Adding validation warnings (unknown keys, near-miss hints) that run on load, import, and editor change events over attacker- or converter-shaped input.
+- Pattern: Per-item hint computation rebuilds candidate sets, sorts, and runs unbounded edit distance for every unknown token, including tokens past the warning cap; a mangled file makes validation orders of magnitude slower than parsing it.
+- Do instead: Precompute candidate sets once per category, length-gap reject before scoring, bound the distance computation with early abandonment, memoize per validation pass, and skip hint work once the retained-warning cap is full (except where the hint decides whether to name at all). Pin with a structural test plus a generously bounded timing guard on the mangled shape.
+- Why: A check that stalls loading or typing gets disabled or bypassed, losing the security warning it exists to emit.
+
+## [iw-154] Evict when refusal would lie, refuse when eviction would surprise
+
+- Trigger: Adding a cumulative cap to a store whose write path reports success/timestamps to callers, or whose entries users explicitly created.
+- Pattern: Refusing a record-store write after the work already applied makes the reported state false and lets stale entries block fresh ones; evicting user-created entries silently destroys intent.
+- Do instead: For derived/record stores, evict oldest-first in batches (amortized, generation-advancing, folds/memos invalidated rather than folded across the eviction) and refuse only oversize inputs before any work. For user-authored entries, refuse by name before mutating, identical on every twin surface. Document which class each store is.
+- Why: The cap semantics must match who owns the entry: records degrade and recreate, authored state must never vanish silently.
