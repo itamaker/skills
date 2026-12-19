@@ -402,6 +402,15 @@ lessons:
   - id: iw-134
     added: 2026-12-19
     status: active
+  - id: iw-135
+    added: 2026-12-19
+    status: active
+  - id: iw-136
+    added: 2026-12-19
+    status: active
+  - id: iw-137
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1347,3 +1356,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The client offers an option it cannot honour, the peer legitimately selects it, and the client then refuses with a false "not offered" error; separately, counting a payload's raw budget instead of its encoded length lets the written head exceed the stated cap.
 - Do instead: Refuse unimplemented options by name in pre-flight validation (case-insensitive, before any connection), and account caps using the exact encoded length the writer emits, with a discriminating test where raw-vs-encoded counting changes the verdict.
 - Why: Offer/accept asymmetry turns a configuration mistake into a misleading interop failure, and caps must bound bytes on the wire, not bytes in memory.
+
+## [iw-135] Validate profile-controlled head fields at parse and at the pre-dial choke point
+
+- Trigger: Configuration values (host, URI, path) interpolated verbatim into a hand-built protocol request head.
+- Pattern: No layer validates, so CR/LF in a subscription-controlled value becomes header injection toward the front server, a space splits the request line, and the head is unbounded; validating only at parse misses entries constructed by other paths.
+- Do instead: One shared validator (byte grammar, named refusals, head cap with fixed-overhead accounting, errors never echoing the value) enforced at parse for early surfacing and again at the construction choke point before dialing, with zero-dial proof in tests. Preserve legitimate shapes explicitly (host:port, IP literals, query, percent escapes, non-ASCII bytes) and document where strict response validation is deliberately not applied and why it still fails closed.
+- Why: Hand-built heads bypass every HTTP library safeguard; the choke point is the only place all construction paths share.
+
+## [iw-136] Linearizing a quadratic scan needs a differential oracle, not spot checks
+
+- Trigger: Rewriting order-sensitive merge/removal/batch scans from quadratic to indexed linear.
+- Pattern: Anchor/index models diverge on separator ownership, duplicate and fold-equal names, terminal-marker placement, and recorded-order claiming; example tests pass while rare shapes reorder, drop, or double-count.
+- Do instead: Keep the original algorithm as a test oracle (and as a runtime fallback for irregular inputs the model cannot represent), differential-test thousands of generated cases including duplicates, fold variants, and marker variants, and pin equivalence of counts and error/panic behaviour, not just output lines. Scaling guards assert completion on large inputs without timing asserts.
+- Why: The value is identical semantics at lower complexity; only an oracle distinguishes a linearization from a behaviour change.
+
+## [iw-137] Check allocation bounds before splitting or decoding, and clone retained substrings
+
+- Trigger: Parsing an untrusted bounded file by splitting lines/fields and base64-decoding values, then checking counts and lengths.
+- Pattern: Split/decode allocate proportional to hostile input before any bound trips, field scans split comment tails the grammar never reads, and retained substrings pin the whole file text in memory for the entry's lifetime.
+- Do instead: Count separators and check encoded lengths before split/decode, cap field scanning at the fields the grammar reads, derive encoded-length bounds exactly from decoded caps (no off-by-one rejecting valid maxima), and clone or literalize retained substrings. Probe exact-max valid values alongside over-max refusals.
+- Why: A size cap on the file is not a bound on transient allocation or retention; order of operations decides both.

@@ -111,6 +111,9 @@ lessons:
   - id: ca-037
     added: 2026-12-19
     status: active
+  - id: ca-038
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -377,3 +380,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Distant tests pin the old lenient divergence (truncated data still trusted, malformed input still accepted), so the lane's own package is green while the full suite fails at release time.
 - Do instead: Grep all consumers and their tests for the old behaviour when reviewing, update stale pins to the new named rule with the rationale in the test comment, and treat a full-suite run as part of the lane's evidence, not only targeted tests.
 - Why: Divergence pins are documentation of the old contract; changing the contract without updating them defers the failure to the most expensive gate.
+
+## [ca-038] A GO verdict should still name the residuals it accepted
+
+- Trigger: Reviewing a lane that closes one instance of a class (echo surface, unbounded field, quadratic scan) while siblings remain.
+- Pattern: The verdict says GO with no record of the accepted siblings, so the next round rediscovers them by accident or assumes the class is closed.
+- Do instead: List non-blocking should-fixes with file:line and severity reasoning, distinguish deliberate design (documented rationale) from deferred work, and hand the coordinator candidate wording for the alignment record. Verify the lane's own residual list against a grep of the class, not only the diff.
+- Why: Accepted residuals are next round's scope; unnamed, they become silent gaps.
