@@ -105,6 +105,9 @@ lessons:
   - id: ca-035
     added: 2026-12-19
     status: active
+  - id: ca-036
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -357,3 +360,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Refusals share the completion queue counter, so undelivered completions let later calls past the cap (or throw instead of refusing via callback) on the synchronous path while the async path looks correct.
 - Do instead: Require separate counters, exactly-once slot release on every exit (delivery, expiry, panic, double callback), and tests that saturate with undelivered completions before probing the next refusal on each transport shape.
 - Why: Caps fail at the accounting seams between delivery modes, not in the happy path.
+
+## [ca-036] Enumerating a credential key is not enough: probe every derived matcher and sibling
+
+- Trigger: Adding a credential-bearing key whose name contains no credential-shaped segment to a shared redaction key list.
+- Pattern: Derived matchers (segment, joined, camel, dot, substring) may not match the enumerated key on some surfaces while matching sibling keys that must stay visible, so the secret leaks on the weakest surface (often the shareable diagnostics bundle).
+- Do instead: Probe each surface with every spelling and echo form (assignment, colon, quoted, JSON with escapes, inline, space-carrying values) and assert siblings stay untouched; also check the new scan itself for quadratic rescans on single-line many-pair input.
+- Why: Redaction coverage is per-surface and per-spelling; the least-covered sink decides the leak.

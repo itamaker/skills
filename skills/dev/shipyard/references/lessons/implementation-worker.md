@@ -384,6 +384,15 @@ lessons:
   - id: iw-128
     added: 2026-12-19
     status: active
+  - id: iw-129
+    added: 2026-12-19
+    status: active
+  - id: iw-130
+    added: 2026-12-19
+    status: active
+  - id: iw-131
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1287,3 +1296,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The note embeds the raw configured value (URL with userinfo and secret path), so a lane that scrubs every upstream error still leaks through the not-implemented branch to unauthenticated local clients; scrubbing the target field in the same log line hides the gap.
 - Do instead: Run the note (and any fallback naming profile-controlled values) through the same scrubber before every sink, and drive a credentialed malformed value through the real handler asserting body and logs are clean. Classify authenticated surfaces that can already read the full config as documented residuals, not blockers.
 - Why: Echo safety is per-sink and per-audience; the least-authenticated sink decides.
+
+## [iw-129] A pooled transport identity key must cover everything its dial closure captures
+
+- Trigger: A shared/pooled transport created once from a closure over per-entry configuration, keyed by a hand-picked field list.
+- Pattern: Fields omitted from the key (security mode, fingerprint, verification material) silently reuse the first entry's parameters, downgrading later entries; delimiter-joined keys also collide across field boundaries.
+- Do instead: Derive the key as a length-prefixed digest over every field the closure captures, explicitly justify per-request exclusions, and table-test inequality per field plus delimiter-collision pairs. Gate teardown exemptions on lifecycle state at the record site, never on error shape, and mark closing before cleanup induces failures.
+- Why: Pooling turns a key omission into a silent security downgrade, and teardown error shapes change whenever a new close mechanism is added.
+
+## [iw-130] Validate the raw line before any trim
+
+- Trigger: A head/record parser that trims whitespace or terminators before validating fields it forwards verbatim.
+- Pattern: Trimming eats a trailing embedded control character or repeated terminator, turning a splitting shape into a clean field that validation then passes.
+- Do instead: Check controls on the raw line first, strip exactly one terminator, validate names as tokens and values against an explicit byte grammar at parse and again at write, and build/validate before dialing so invalid input costs zero connections.
+- Why: Normalization before validation destroys the evidence validation needs.
+
+## [iw-131] State queue bounds over the stale-drain path, not one entry
+
+- Trigger: A bounded pending-callback queue whose slots release on entry expiry while queued callbacks survive into later entries.
+- Pattern: A bound proven within one entry breaks across entries: late cancellation callbacks from successive expired entries stack behind a fresh queue, unbounded in generation count, even though each entry respected its cap.
+- Do instead: Hard-cap the total at every append site, drop only already-expired callbacks under overflow, let live completions evict the oldest stale entry, state the guarantee as exactly-once queueing (not delivery), and test multi-generation late callbacks plus the drain peak.
+- Why: Caps that ignore cross-entry residue are arithmetic, not bounds.
