@@ -117,6 +117,9 @@ lessons:
   - id: ca-039
     added: 2026-12-19
     status: active
+  - id: ca-040
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -397,3 +400,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Reviewing the code paths the diff touched and accepting the comment, while a writer outside the diff (a flag toggle, an on-demand store) takes a different lock or none.
 - Do instead: Grep every writer of the guarded state and verify each takes the claimed lock; where one does not, require either wrapping it or qualifying the claim with the actual convergence argument. Flag stale comments the fix made false in the same pass.
 - Why: The next reader trusts the comment instead of re-deriving the locking; a false atomicity claim is a latent race with documentation cover.
+
+## [ca-040] Verify performance claims in comments against compiler evidence
+
+- Trigger: A diff claims zero/low allocation, stack buffers, linear time, or no copies in comments or commit messages.
+- Pattern: Reviewing the logic and accepting the claim, while the compiler (escape analysis, inlining limits) or a count-only test quietly contradicts it.
+- Do instead: Check escape analysis or benchmarks yourself, and require the pinning test to measure the claimed quantity (bytes for allocation claims, scaling for complexity claims) with thresholds the old code would fail.
+- Why: A false performance claim with a green test is worse than no claim: the next reader optimizes around a property that does not hold.

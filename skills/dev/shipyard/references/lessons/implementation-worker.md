@@ -420,6 +420,12 @@ lessons:
   - id: iw-140
     added: 2026-12-19
     status: active
+  - id: iw-141
+    added: 2026-12-19
+    status: active
+  - id: iw-142
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1407,3 +1413,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Each part is fetched with its own accessor call, so a concurrent switch or update tears the result across generations.
 - Do instead: Add one snapshot accessor that copies all parts under a single lock acquisition, route every multi-part reader through it, and document which fields are deliberately live reads instead. Pin with a concurrent-switch test.
 - Why: Individually thread-safe accessors do not compose into a consistent read; consistency is a property of the capture, not of each call.
+
+## [iw-141] Interface-typed helpers defeat stack-buffer claims; pin bytes not counts
+
+- Trigger: A hot path hashes or copies through a reused buffer passed to a helper typed on an interface (hash, writer, reader).
+- Pattern: The buffer escapes to heap because the compiler cannot devirtualize through the interface parameter, so a "reused stack buffer" comment is false and each call heap-allocates the full buffer; an allocation-count test stays flat and cannot see it.
+- Do instead: Inline the writes where the concrete type is known (or use a concrete type/generic), verify with escape analysis (`-gcflags=-m`) that the buffer does not move to heap, and pin allocated bytes per op in the test, not only allocation count.
+- Why: Allocation count is flat under exactly the regression that matters; bytes are the claim, so bytes are what the test must pin.
+
+## [iw-142] Length-prefix fields in dedup/hash keys instead of separator joins
+
+- Trigger: Building a dedup or cache key by hashing separator-joined fields, some attacker-controlled.
+- Pattern: Separator bytes inside a field shift the boundary, so distinct tuples hash identically and a distinct event is silently suppressed as a duplicate.
+- Do instead: Hash each field length-prefixed (fixed-width length, then bytes) and numeric fields fixed-width, streaming large fields in chunks so no concatenation copy is needed. Pin chunk boundaries against an independent reference stream.
+- Why: A separator join is not an injective encoding when fields can contain the separator; length prefixes make collisions require breaking the hash itself.
