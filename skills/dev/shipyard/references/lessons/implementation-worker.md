@@ -441,6 +441,15 @@ lessons:
   - id: iw-147
     added: 2026-12-20
     status: active
+  - id: iw-148
+    added: 2026-12-20
+    status: active
+  - id: iw-149
+    added: 2026-12-20
+    status: active
+  - id: iw-150
+    added: 2026-12-20
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1477,3 +1486,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Double-checked install comparing the large key under the lock is O(key), and installing a marked-invalid stale value destroys folds/updates that landed during the build.
 - Do instead: Guard install with a monotonic per-memo install counter (seeds and installs bump it) or entry-pointer identity for O(1) stale refusal; generation-keyed memos revalidate live generations at install and on refusal keep the prior entry, whose hit check still self-rejects if stale. Losers return their own computed value.
 - Why: The counter distinguishes build epochs without comparing keys, and retaining the prior entry preserves concurrent progress instead of trading it for a rebuild.
+
+## [iw-148] Unexport the field to delete the fingerprint, not to add a setter beside it
+
+- Trigger: An index/cache over an exported slice or map carries fingerprint/invalidation machinery solely to detect direct writes bypassing the mutation methods.
+- Pattern: Strengthening the fingerprint each time a new evasion shape appears, while the exported field keeps every residual (same-fingerprint mutation) permanently open.
+- Do instead: Unexport the field, route the legitimate replacement shape through one setter that copies input, rebuilds the index, and advances the generation in the same critical section, then delete the fingerprint and its rebuild paths. Qualify any invariant the setter technically breaks (append-only, never-vanishes) as a production-path property at every doc site, naming the sole production writer.
+- Why: Removing the write surface deletes the whole evasion class; a better fingerprint only narrows it and keeps paying complexity forever.
+
+## [iw-149] Serialize lazy construction when duplicate construction is not inert
+
+- Trigger: Lazy first-use initialization where the build-outside-lock, one-winner-installs pattern is tempting for concurrency.
+- Pattern: Discarded duplicate instances look harmless until construction has side effects: subscriptions registered, global/state hooks overwritten, files or ports claimed; losers leak and hooks can point at a discarded instance.
+- Do instead: Audit construction for side effects first. If duplicates are not inert, serialize check-and-build under a dedicated mutex held only for construction, never while the built object runs, and document the lock order and why no callback can re-enter during construction. Reserve build-outside-lock for pure construction.
+- Why: Exactly-one construction is the invariant when construction mutates shared state; winner-install only guarantees exactly-one retention.
+
+## [iw-150] Bound singleflight waiters, joins, and folds; finish the flight before re-panicking
+
+- Trigger: Coalescing concurrent memo/cache builds onto one leader build with waiting callers.
+- Pattern: Unbounded waiters pile onto a slow build, a panicking leader leaves waiters blocked forever, and updates folded during the build are applied twice or lost at install.
+- Do instead: Cap waiters per flight, joins per caller, and pending folds, with excess or different-key callers building privately; the leader finishes the flight (waking waiters to bounded-retry, then private build) before re-panicking; folds recorded on the flight apply exactly once at install only when the fold chain accounts for every generation step since capture.
+- Why: Coalescing trades duplicate work for a waiting crowd; without caps and panic-safe flight completion it converts a performance issue into a deadlock and correctness issue.

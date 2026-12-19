@@ -126,6 +126,9 @@ lessons:
   - id: ca-042
     added: 2026-12-20
     status: active
+  - id: ca-043
+    added: 2026-12-20
+    status: active
 ---
 
 # Code-advisor lessons
@@ -427,3 +430,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The comment documents a real unsynchronized lazy initialization that production callers can still hit concurrently; fixing only the named member leaves identical lazy members on the same struct (state, registries, caches) racy.
 - Do instead: Grep tests and code for warm-up/pre-initialize comments as race reports, audit every lazy member of the struct, require a barrier-release stress test that fails under the race detector on the base, and check read paths capture one pointer per snapshot instead of re-reading the field per key.
 - Why: The workaround proves the race was known and reachable; scope is the pattern, not the one member someone happened to warm up.
+
+## [ca-043] A settle sleep before a negative assertion is a flake surface, name it
+
+- Trigger: A concurrency test sleeps a fixed interval, then asserts something did not happen (a waiter cap held, a caller stayed blocked, no extra build ran).
+- Pattern: Passing locally and under race, while a goroutine delayed past the sleep under load arrives after the state moved and the assertion fails spuriously; the sleep duration becomes an unowned timing assumption.
+- Do instead: Prefer hook-held deterministic pins (hold the leader/build open, signal arrival, assert while held). Where a negative assertion cannot be made deterministic, record it as an accepted residual with the exact interleaving that flakes, so a future failure is triaged as known instead of re-investigated.
+- Why: Negative timing assertions fail in the direction of false alarms; naming the interleaving up front keeps CI signal trustworthy.
