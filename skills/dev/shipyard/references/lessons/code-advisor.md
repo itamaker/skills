@@ -123,6 +123,9 @@ lessons:
   - id: ca-041
     added: 2026-12-20
     status: active
+  - id: ca-042
+    added: 2026-12-20
+    status: active
 ---
 
 # Code-advisor lessons
@@ -417,3 +420,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Reviewing single-switch and equal-value-reload cases, which pass, while a double switch A-B-A inside the capture window validates a B-built structure under A's key indefinitely.
 - Do instead: Ask what distinguishes two visits to the same value; require a monotonic load generation bumped inside the swap itself in every key/hit/validation, verify counter-vs-value ordering under the lock (never new value with old generation), and check hit paths and fold/update paths carry the stale generation so they self-reject.
 - Why: Indefinite poisoning from a millisecond window is exactly the failure value-equality validation cannot see; severity is set by persistence, not window size.
+
+## [ca-042] A warm-up comment in a test is a filed-but-unfixed race
+
+- Trigger: Reviewing concurrency, or a test that initializes/warms a lazy member before the concurrent phase "to avoid" a first-use race.
+- Pattern: The comment documents a real unsynchronized lazy initialization that production callers can still hit concurrently; fixing only the named member leaves identical lazy members on the same struct (state, registries, caches) racy.
+- Do instead: Grep tests and code for warm-up/pre-initialize comments as race reports, audit every lazy member of the struct, require a barrier-release stress test that fails under the race detector on the base, and check read paths capture one pointer per snapshot instead of re-reading the field per key.
+- Why: The workaround proves the race was known and reachable; scope is the pattern, not the one member someone happened to warm up.

@@ -432,6 +432,15 @@ lessons:
   - id: iw-144
     added: 2026-12-20
     status: active
+  - id: iw-145
+    added: 2026-12-20
+    status: active
+  - id: iw-146
+    added: 2026-12-20
+    status: active
+  - id: iw-147
+    added: 2026-12-20
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1447,3 +1456,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The stale generation overwrites the newer publish, leaving live state and cache disagreeing; adding a generation check that refuses turns a benign race into a user-visible failure.
 - Do instead: Re-read the cache and apply inside one critical section of the same lock every publish takes, so the operation linearizes against publishes and applies whichever generation is current; a body removed before the section reports the existing not-cached outcome. Document that host callbacks now run lock-held, and check test doubles that assumed the unlocked call.
 - Why: Re-reading preserves the operation's intent (apply the current body) with no new failure mode; the lock already serializes publishers, so joining it is the whole fix.
+
+## [iw-145] Scope an index to the operation when the quadratic work is
+
+- Trigger: Repeated scans inside one batch operation tempt a memo on the long-lived context/server object.
+- Pattern: A context-lifetime memo needs a cross-operation invalidation protocol (generation keys, ABA defence, fold rules) that dwarfs the linearization it buys, and every missed reuse-point recheck is a stale-answer bug.
+- Do instead: If all repeated work happens within one operation, build the index as an operation-scoped local dropped on return; freshness then only needs generation keys checked at reuse points inside the batch, with own-write folds accepted only on an exact +1 generation advance.
+- Why: Same asymptotic win, no persistence, so no poisoning window and nothing to invalidate after the operation ends.
+
+## [iw-146] Fingerprinting an exported slice needs end keys, not just length and base
+
+- Trigger: Indexing over an exported slice that other code (often tests) can assign or append to directly, detecting direct writes by a stored fingerprint.
+- Pattern: Length + backing-array base looks sufficient until truncate-then-append restores both with different contents; reset-then-reassign can also reuse the freed address and pass a base check (allocator ABA).
+- Do instead: Include first/last element keys in the fingerprint, retain the old base pointer so its address cannot be reused while the fingerprint lives, verify the hit slot still holds the key (rebuild + retry on mismatch), and document the residual same-fingerprint middle mutation. Pin with a randomized differential test against the naive scan, comparing full state after every operation including direct writes.
+- Why: The differential test finds the evasion shapes in minutes; reasoning about fingerprints alone misses truncate-append because each step looks detectable in isolation.
+
+## [iw-147] Refuse stale memo installs with an install counter, keep the prior entry
+
+- Trigger: Moving memo construction outside its lock so a slow build no longer blocks unrelated callers.
+- Pattern: Double-checked install comparing the large key under the lock is O(key), and installing a marked-invalid stale value destroys folds/updates that landed during the build.
+- Do instead: Guard install with a monotonic per-memo install counter (seeds and installs bump it) or entry-pointer identity for O(1) stale refusal; generation-keyed memos revalidate live generations at install and on refusal keep the prior entry, whose hit check still self-rejects if stale. Losers return their own computed value.
+- Why: The counter distinguishes build epochs without comparing keys, and retaining the prior entry preserves concurrent progress instead of trading it for a rebuild.
