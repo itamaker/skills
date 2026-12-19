@@ -99,6 +99,9 @@ lessons:
   - id: ca-033
     added: 2026-12-19
     status: active
+  - id: ca-034
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -337,3 +340,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Each surface implements the key grammar separately, so a spelling masked in text leaks in JSON (or the reverse): separator variants, suffixed keys, nested objects resetting walker context, multi-segment keys.
 - Do instead: Probe the same blob through every surface with spelling matrices (separator classes, suffixes, nesting shapes) and require identical masking, or a documented bounded-grammar residual; check walker context propagates through objects as well as arrays.
 - Why: Attackers and accidents pick the weakest echo; parity is the security property, not any single surface.
+
+## [ca-034] When a lane sanitizes one error path, audit its neighbours
+
+- Trigger: Reviewing a lane that strips secrets or session identifiers from one error return (handshake, connect, fetch).
+- Pattern: Adjacent return points in the same function return the same recorded error raw, so the leak class survives one branch over; the lane's tests only cover the sanitized path.
+- Do instead: Grep every return of the shared error value and every wrapper type that can carry the secret (URL errors, recorded upload errors), classify each as sanitized or residual, and require the residuals be named with a follow-up even when pre-existing.
+- Why: The fix proves the class matters; leaving sibling paths unnamed reopens it silently.

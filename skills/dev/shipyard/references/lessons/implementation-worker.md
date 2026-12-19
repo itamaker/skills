@@ -372,6 +372,12 @@ lessons:
   - id: iw-124
     added: 2026-12-19
     status: active
+  - id: iw-125
+    added: 2026-12-19
+    status: active
+  - id: iw-126
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1247,3 +1253,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Closing idle connections on change does not stop multiplexed protocols from serving new-authority queries over old-authority connections, and lagging dispatches can rejoin the new pool.
 - Do instead: Key transport instances by authority generation (high-water mark, never rewound), give lagging dispatches a private throwaway, retire by dropping plus idle-close so in-flight work finishes, and bound installed instances.
 - Why: Authority separation must hold per connection, and only instance identity guarantees it under multiplexing.
+
+## [iw-125] A filesystem guard in front of a seam must keep the seam contract
+
+- Trigger: Adding a stat/regular-file guard before an injectable read seam to stop FIFO/device blocking opens.
+- Pattern: The guard refuses on stat error, but the seam's contract includes supplying content with no real file present, so distant callers' seam tests break while the guard's own lane tests pass.
+- Do instead: Split the stat outcomes: exists-but-not-regular refuses by name before either path; missing is the seam's to decide when a seam is substituted and the stat error stands without one; other stat errors still refuse. Run the seam consumers' tests, not only the guarded package.
+- Why: A guard changes the seam's observable contract; only the dangerous state (present non-regular file) needs refusing.
+
+## [iw-126] Seal at one choke point, report the handshake error not the teardown
+
+- Trigger: Adding an encryption layer over a multi-mode transport where setup runs concurrently with upload/download plumbing.
+- Pattern: Per-mode sealing branches leave one mode or header placement plaintext; on handshake failure, cleanup races produce cancellation/closed-pipe errors that mask the real cause, and wrapped URL errors leak session identifiers into connect errors.
+- Do instead: Run the handshake at a single choke point before any header byte, carry sealed bytes opaquely through every mode, validate before sending, and sanitize the reportable error: drop teardown cancellation, strip URL wrappers to the inner cause, prefer a genuine early transport failure over the closed-pipe it caused. Prove sealing on raw bytes as received by the peer, not by round-tripping own code.
+- Why: Plaintext fallback and error masking are both silent; only wire-level assertions and error-shape tests catch them.
