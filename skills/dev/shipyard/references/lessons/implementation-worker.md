@@ -1167,3 +1167,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Fixing the known data sinks leaves the flag armed for the next caller; auditing callers one by one misses the one added next round.
 - Do instead: Delete the opt-out so the helper always escapes, move genuinely-owned markup construction outside the helper (with its dynamic text escaped), and pin the absence of the flag in a static test. Sweep remaining raw sinks for data-fed interpolations in the same lane.
 - Why: Removing the dangerous capability is a structural fix; escaping instances is a list that decays.
+
+## [iw-117] Stripping credentials on redirect does not stop body replay
+
+- Trigger: A CLI/client redirect policy that strips auth headers on cross-origin hops while requests carry sensitive bodies (profile content, secrets) in a replayable reader.
+- Pattern: 307/308 preserve method and body; a body built from an in-memory reader gets automatic replay, so an impersonating endpoint redirects the full payload to a foreign origin with the credential correctly stripped — the leak moves from header to body.
+- Do instead: Refuse cross-origin hops that carry a request body (method-rewriting statuses already drop it before the policy runs), strip every credential header class, and test with a second loopback server asserting zero hits, plus same-origin replay still working. Mutation-check by removing the refusal.
+- Why: Redirect policy must cover every channel the request can leak through, not only the header it was written for.
+
+## [iw-118] One absolute deadline per handshake, cleared in both directions
+
+- Trigger: Multi-phase handshakes (greeting, auth, connect, channel-open) where each read arms its own timeout.
+- Pattern: Per-read timers let a trickling peer hold the handshake indefinitely by sending one byte per interval; write-side expiry surfaces as an unnamed generic error; clearing only the read deadline leaves the established stream to die at the handshake instant.
+- Do instead: Arm one deadline for the whole handshake before the first phase, map write expiry to the same named timeout as read expiry, and clear both directions on every established path. Pin with phase-spanning trickle tests and established-stream idle-past-deadline tests for each protocol leg.
+- Why: A handshake bound is a total budget, not a per-read courtesy; progress must not buy more time.
+
+## [iw-119] A warning scan must mirror the parser's skip and entry semantics
+
+- Trigger: Adding a lint/validation scan over a config format that names malformed lines the parser tolerates.
+- Pattern: The scan re-derives line classification and drifts from the parser: directive lines the parser skips get named malformed, bracket-prefixed entry names that parse live get named bad headers, and a problem reported by both resolver and scan is named twice on combined paths.
+- Do instead: Derive skip rules and entry shapes from the parser's own semantics (same prefixes, same section kinds), probe live-parse shapes that look malformed, and make combined warning lists exactly-once by count-aware dedupe at every combine site, with resolver-level tests.
+- Why: Spurious warnings train users to ignore the real ones; accuracy is the feature.

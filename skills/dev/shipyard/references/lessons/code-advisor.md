@@ -307,3 +307,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The predicate was previously advisory (a warning, a browser-only gate), so its spelling gaps were cosmetic; the new lane makes it the only barrier, and respellings the predicate misses (numeric variants, zones, alternate IP forms) become full bypasses.
 - Do instead: Probe the predicate with the full spelling dictionary of the values it classifies, including forms only other parsers accept, and require fixes inside the shared predicate so every consumer inherits them. Check ordering side effects too (warnings that echo the credential firing before the refusal).
 - Why: Raising a check's stakes raises the required completeness of everything it depends on.
+
+## [ca-031] Probe new warnings against live-parse shapes and combined paths
+
+- Trigger: Reviewing a lane that adds lint/validation warnings over a tolerant parser.
+- Pattern: Tests cover the malformed shapes the lane names, but not shapes that parse live yet look malformed (bracket-prefixed names, directive comments), nor paths where two reporters' warnings combine — false positives and double naming ship while every lane test passes.
+- Do instead: Probe with entries that are valid but visually malformed, directive variants the parser skips, and the combined load path (resolver plus scan) asserting exactly-once naming; require regression tests at the combine site, not only the unit scan.
+- Why: Warning accuracy is only observable where parser, scan, and combiner meet.
