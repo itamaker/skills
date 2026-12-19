@@ -411,6 +411,15 @@ lessons:
   - id: iw-137
     added: 2026-12-19
     status: active
+  - id: iw-138
+    added: 2026-12-19
+    status: active
+  - id: iw-139
+    added: 2026-12-19
+    status: active
+  - id: iw-140
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1377,3 +1386,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Split/decode allocate proportional to hostile input before any bound trips, field scans split comment tails the grammar never reads, and retained substrings pin the whole file text in memory for the entry's lifetime.
 - Do instead: Count separators and check encoded lengths before split/decode, cap field scanning at the fields the grammar reads, derive encoded-length bounds exactly from decoded caps (no off-by-one rejecting valid maxima), and clone or literalize retained substrings. Probe exact-max valid values alongside over-max refusals.
 - Why: A size cap on the file is not a bound on transient allocation or retention; order of operations decides both.
+
+## [iw-138] Publish the guard signal atomically with the apply it guards
+
+- Trigger: A freshness/supersede guard reads a cache or flag to decide whether applying a slow result is still safe.
+- Pattern: The guard runs under a lock, but the store that publishes a newer result happens after the lock is released, or some store paths take no lock, or the guard itself reads the signal in two separate lock acquisitions.
+- Do instead: Make check-and-publish one critical section: store inside the same lock on success, route every store path (including on-demand and disabled/inactive paths) through that lock, and collapse multi-read guard checks into one locked method. Pin with a deterministic interleaving test that holds the publish open.
+- Why: A guard whose signal can change between check and apply does not close the race it names; it only narrows the window.
+
+## [iw-139] Judged key and defined key must derive identically in merge/dedupe
+
+- Trigger: Linearizing a merge/dedupe scan that judges candidate lines against a defined-key set built from existing lines.
+- Pattern: The set is populated with the candidate's judging key, while the original rescan derived defined keys through a different normalization (for example a trim that strips characters the judging trim leaves), so edge-prefixed lines diverge.
+- Do instead: Populate the set exactly as the original derived defined keys from accepted/existing lines, even when that differs from the judging key, and put normalization-edge lines carrying the separator into the differential pool.
+- Why: Equivalence lives in the derivation details; a set keyed by the wrong form passes ordinary pools and fails only on the edge the two trims treat differently.
+
+## [iw-140] Capture a multi-part read in one lock acquisition
+
+- Trigger: A listing or classification reads several sections/records that must describe one generation of shared state.
+- Pattern: Each part is fetched with its own accessor call, so a concurrent switch or update tears the result across generations.
+- Do instead: Add one snapshot accessor that copies all parts under a single lock acquisition, route every multi-part reader through it, and document which fields are deliberately live reads instead. Pin with a concurrent-switch test.
+- Why: Individually thread-safe accessors do not compose into a consistent read; consistency is a property of the capture, not of each call.

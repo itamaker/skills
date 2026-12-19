@@ -114,6 +114,9 @@ lessons:
   - id: ca-038
     added: 2026-12-19
     status: active
+  - id: ca-039
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -387,3 +390,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The verdict says GO with no record of the accepted siblings, so the next round rediscovers them by accident or assumes the class is closed.
 - Do instead: List non-blocking should-fixes with file:line and severity reasoning, distinguish deliberate design (documented rationale) from deferred work, and hand the coordinator candidate wording for the alignment record. Verify the lane's own residual list against a grep of the class, not only the diff.
 - Why: Accepted residuals are next round's scope; unnamed, they become silent gaps.
+
+## [ca-039] Atomicity claims in comments are reviewable assertions
+
+- Trigger: A diff documents that a check-and-apply is atomic, or that no concurrent writer can slip between steps.
+- Pattern: Reviewing the code paths the diff touched and accepting the comment, while a writer outside the diff (a flag toggle, an on-demand store) takes a different lock or none.
+- Do instead: Grep every writer of the guarded state and verify each takes the claimed lock; where one does not, require either wrapping it or qualifying the claim with the actual convergence argument. Flag stale comments the fix made false in the same pass.
+- Why: The next reader trusts the comment instead of re-deriving the locking; a false atomicity claim is a latent race with documentation cover.
