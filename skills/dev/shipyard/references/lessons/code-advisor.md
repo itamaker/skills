@@ -108,6 +108,9 @@ lessons:
   - id: ca-036
     added: 2026-12-19
     status: active
+  - id: ca-037
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -367,3 +370,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Derived matchers (segment, joined, camel, dot, substring) may not match the enumerated key on some surfaces while matching sibling keys that must stay visible, so the secret leaks on the weakest surface (often the shareable diagnostics bundle).
 - Do instead: Probe each surface with every spelling and echo form (assignment, colon, quoted, JSON with escapes, inline, space-carrying values) and assert siblings stay untouched; also check the new scan itself for quadratic rescans on single-line many-pair input.
 - Why: Redaction coverage is per-surface and per-spelling; the least-covered sink decides the leak.
+
+## [ca-037] A behaviour change in a shared decoder breaks stale pins in other packages
+
+- Trigger: Tightening trust/validation in a shared codec or parser that other packages consume.
+- Pattern: Distant tests pin the old lenient divergence (truncated data still trusted, malformed input still accepted), so the lane's own package is green while the full suite fails at release time.
+- Do instead: Grep all consumers and their tests for the old behaviour when reviewing, update stale pins to the new named rule with the rationale in the test comment, and treat a full-suite run as part of the lane's evidence, not only targeted tests.
+- Why: Divergence pins are documentation of the old contract; changing the contract without updating them defers the failure to the most expensive gate.

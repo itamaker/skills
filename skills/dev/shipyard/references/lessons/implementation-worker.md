@@ -393,6 +393,15 @@ lessons:
   - id: iw-131
     added: 2026-12-19
     status: active
+  - id: iw-132
+    added: 2026-12-19
+    status: active
+  - id: iw-133
+    added: 2026-12-19
+    status: active
+  - id: iw-134
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1317,3 +1326,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: A bound proven within one entry breaks across entries: late cancellation callbacks from successive expired entries stack behind a fresh queue, unbounded in generation count, even though each entry respected its cap.
 - Do instead: Hard-cap the total at every append site, drop only already-expired callbacks under overflow, let live completions evict the oldest stale entry, state the guarantee as exactly-once queueing (not delivery), and test multi-generation late callbacks plus the drain peak.
 - Why: Caps that ignore cross-entry residue are arithmetic, not bounds.
+
+## [iw-132] An exemption predicate must match the canonical form exactly, not merely parse
+
+- Trigger: Validating untrusted names/addresses with an exemption for literals, implemented as "strip decoration, then parse".
+- Pattern: Parsers accept far more than the canonical form (zone IDs with spaces or newlines, junk brackets, expanded spellings), so exempted inputs skip validation, reach unquoted echoes, and may encode to an empty/nil message that downstream sends unchecked.
+- Do instead: Exempt only exact canonical spellings (bare, one trailing dot, bracketed), refuse literal-shaped non-canonical input by name before cache/transport, and guard every encode result before sending, including retry re-encodes.
+- Why: "It parses" is a property of the parser's leniency, not of the input's safety.
+
+## [iw-133] Deadline-boundary waits need deterministic priority, not a bare select
+
+- Trigger: Waiting on a ready signal, a connection-death signal, caller context, and an internal deadline in one select.
+- Pattern: When the ready signal already arrived and the internal deadline expires during slow success, both cases are ready and select picks randomly, producing coin-flip spurious timeouts; symmetric races misname caller cancellation or hand out dead connections.
+- Do instead: Define an explicit priority (caller context, then connection death, then ready, then internal timeout), implement it with non-blocking priority checks before the wait and re-checks in each branch, and pin every combination with looped tests, mutation-checking that deleting a priority check fails a test.
+- Why: Boundary behaviour that depends on select scheduling is a latent flake with a security/error-naming cost.
+
+## [iw-134] Never offer what your own validator would refuse, and count the encoded form
+
+- Trigger: Forwarding user-supplied negotiation headers/options while the response validator enforces an implemented-only set, or capping a request head that includes encoded payloads.
+- Pattern: The client offers an option it cannot honour, the peer legitimately selects it, and the client then refuses with a false "not offered" error; separately, counting a payload's raw budget instead of its encoded length lets the written head exceed the stated cap.
+- Do instead: Refuse unimplemented options by name in pre-flight validation (case-insensitive, before any connection), and account caps using the exact encoded length the writer emits, with a discriminating test where raw-vs-encoded counting changes the verdict.
+- Why: Offer/accept asymmetry turns a configuration mistake into a misleading interop failure, and caps must bound bytes on the wire, not bytes in memory.
