@@ -96,6 +96,9 @@ lessons:
   - id: ca-032
     added: 2026-12-19
     status: active
+  - id: ca-033
+    added: 2026-12-19
+    status: active
 ---
 
 # Code-advisor lessons
@@ -327,3 +330,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Every individual item passes its cap while the aggregate (directory walk, repeated capped requests, never-pruned state entries) grows without bound; lane tests assert per-item refusal and miss the sum.
 - Do instead: Ask what bounds the total at every accumulation site the lane touches, require a running-total cap or a documented residual with a named follow-up, and probe with many at-cap items rather than one over-cap item.
 - Why: Resource bounds compose multiplicatively; the exploitable quantity is the sum, not the item.
+
+## [ca-033] Probe redaction parity across every echo surface
+
+- Trigger: Reviewing credential redaction that exists in text scanning, structured option maps, and JSON walkers at once.
+- Pattern: Each surface implements the key grammar separately, so a spelling masked in text leaks in JSON (or the reverse): separator variants, suffixed keys, nested objects resetting walker context, multi-segment keys.
+- Do instead: Probe the same blob through every surface with spelling matrices (separator classes, suffixes, nesting shapes) and require identical masking, or a documented bounded-grammar residual; check walker context propagates through objects as well as arrays.
+- Why: Attackers and accidents pick the weakest echo; parity is the security property, not any single surface.

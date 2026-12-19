@@ -363,6 +363,15 @@ lessons:
   - id: iw-121
     added: 2026-12-19
     status: active
+  - id: iw-122
+    added: 2026-12-19
+    status: active
+  - id: iw-123
+    added: 2026-12-19
+    status: active
+  - id: iw-124
+    added: 2026-12-19
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1217,3 +1226,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Naively sharing one transport pools connections across verification modes, so a connection established without authentication can later serve a strict query to the same host.
 - Do instead: Key shared transports solely by the trust-relevant inputs (verification mode), bound idle pools, keep per-request policy (redirects, timeouts, credential stripping) on the per-query client, and verify pooling granularity (per scheme/host/port, including HTTP/2) before claiming no cross-authority reuse. Pin with transport-identity and one-connection-reuse tests.
 - Why: Connection reuse is a trust decision; the pool key is the security boundary.
+
+## [iw-122] Clone substrings on store, or byte caps account fiction
+
+- Trigger: Storing parsed lines, keys, or names that are substrings of a large joined body into a byte-capped store, copying only string headers.
+- Pattern: A tiny stored line pins the whole backing body while accounting charges its own length; many such entries retain gigabytes at megabytes accounted. Map overwrite assignment also replaces the stored key header, so even pre-seeded entries get re-pinned by a substring overwrite.
+- Do instead: Clone every stored string (fields, section names, key on first insert and on pre-seeded overwrite) once on store, share the one clone across map/index/queue, keep reads sharing the stored clone, and pin with backing-pointer inequality tests against substrings of a large body.
+- Why: Retained memory is the backing array, not the slice length; caps must bound what is actually held.
+
+## [iw-123] Resume failed scans at the end of the maximal run
+
+- Trigger: A text scanner that matches a name plus a suffix run, then requires a terminator; on failure it retries one byte later inside the run.
+- Pattern: Every embedded name rescans the same run to the same terminator, giving quadratic time on repeats of name-plus-separator, and each grammar extension (spaced, multi-segment suffixes) reopens the hole.
+- Do instead: Scan one maximal run, commit only on the terminator check, and on failure resume at the run's end — any name inside shares the terminator and fails identically, so successive runs are disjoint and total work is linear. Pin with scale repeats of every failure shape.
+- Why: Linearity follows from disjoint scanned regions, not from bounding each attempt.
+
+## [iw-124] Retire pooled connections by generation instance, not idle close
+
+- Trigger: A shared transport pool whose authority (server, credentials, trust mode) can change at runtime while queries are in flight.
+- Pattern: Closing idle connections on change does not stop multiplexed protocols from serving new-authority queries over old-authority connections, and lagging dispatches can rejoin the new pool.
+- Do instead: Key transport instances by authority generation (high-water mark, never rewound), give lagging dispatches a private throwaway, retire by dropping plus idle-close so in-flight work finishes, and bound installed instances.
+- Why: Authority separation must hold per connection, and only instance identity guarantees it under multiplexing.
