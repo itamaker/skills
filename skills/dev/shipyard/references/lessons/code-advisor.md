@@ -132,6 +132,9 @@ lessons:
   - id: ca-044
     added: 2026-12-20
     status: active
+  - id: ca-045
+    added: 2026-12-20
+    status: active
 ---
 
 # Code-advisor lessons
@@ -447,3 +450,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: A second implementation reachable through a fallback (empty config root, alternate backend, direct construction) keeps the old unbounded or unvalidated behavior; the claim holds only on the path the tests exercise.
 - Do instead: Enumerate every production implementation and every construction path of the interface, including fallback/default branches, and verify each carries the bound or is documented as caller-owned. Require a test through the fallback path, not just the primary.
 - Why: Fallback paths are production paths with worse testing; a bound that stops at the primary implementation is a claim, not a property.
+
+## [ca-045] Ask which one-line mutation the new tests would miss
+
+- Trigger: A lane adds an invariant (charge/release pairing, charge-before-allocation, allowance-vs-wire accounting) with a large new test suite.
+- Pattern: Tests exercise helpers in isolation and assert end-state amounts, so deleting the release defer, dropping the lease hand-off, or charging after allocation passes the whole suite; coverage looks thorough while the headline invariant is unpinned.
+- Do instead: For each headline invariant, name the smallest mutation that breaks it and check a test fails: end-to-end through the real pump/handler rather than the helper, baseline-return assertions after each cycle, a recording seam that observes state at allocation time, and budget sizing where double-charging refuses. Require mutation results in the fix report.
+- Why: Invariants die by one-line deletions during later refactors; only mutation-pinned tests notice.

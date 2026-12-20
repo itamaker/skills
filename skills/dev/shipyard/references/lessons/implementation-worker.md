@@ -462,6 +462,15 @@ lessons:
   - id: iw-154
     added: 2026-12-20
     status: active
+  - id: iw-155
+    added: 2026-12-20
+    status: active
+  - id: iw-156
+    added: 2026-12-20
+    status: active
+  - id: iw-157
+    added: 2026-12-20
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1547,3 +1556,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Refusing a record-store write after the work already applied makes the reported state false and lets stale entries block fresh ones; evicting user-created entries silently destroys intent.
 - Do instead: For derived/record stores, evict oldest-first in batches (amortized, generation-advancing, folds/memos invalidated rather than folded across the eviction) and refuse only oversize inputs before any work. For user-authored entries, refuse by name before mutating, identical on every twin surface. Document which class each store is.
 - Why: The cap semantics must match who owns the entry: records degrade and recreate, authored state must never vanish silently.
+
+## [iw-155] Charge the aggregate budget before allocating, release on every path
+
+- Trigger: Adding a global memory budget over buffered bodies/objects that many legs allocate (readers, rewrites, synthetic results, local-file substitution, replay).
+- Pattern: Charging after the read/decode bounds retention but not the allocation peak the budget exists to prevent; one leg that forgets to charge, or an error path that forgets to release, silently drains or bypasses the aggregate while per-item caps still pass.
+- Do instead: Charge from a size known before allocation (declared length, stat size, encoded length) and true up after; pair every charge with a deferred exactly-once release and trace error/panic paths; make true-up (charge-to-target) atomic under one lock hold so concurrent callers cannot double-claim growth. State plainly whether the budget caps retained bytes, peak, or holding time, and which separately bounded buffers are uncharged.
+- Why: An aggregate budget is only as strong as its least-charged leg and its leakiest error path; both fail silently under per-item tests.
+
+## [iw-156] A nil transport inherits the environment proxy and your credentials
+
+- Trigger: An HTTP client that carries credentials (API key header, Basic auth, profile bodies) built with a nil Transport or a default client, reachable at a non-loopback host via a flag or environment variable.
+- Pattern: The stdlib default transport honors ambient proxy environment variables; loopback bypass hides this in default use, so the credential leak only appears for remote targets, exactly where the proxy is least trusted.
+- Do instead: Clone the default transport and explicitly disable proxying (or explicitly configure it) for credential-bearing control-plane clients; pin with a test that sets the proxy environment and asserts direct dialing for a remote host name.
+- Why: Ambient configuration is an input; a client that does not choose its proxy behavior has chosen the environment's.
+
+## [iw-157] Batch fan-out needs a total budget, and budget cuts are not cancellations
+
+- Trigger: An update-all/refresh-all batch that fetches many resources serially or with bounded concurrency, each with its own per-item timeout.
+- Pattern: Per-item timeouts multiply by item count, so the batch handler freezes for count times timeout; when a total deadline is added naively, cut-off items are reported as caller cancellations or generic failures and partial progress is misreported.
+- Do instead: Give the batch one total budget that each item inherits as remaining time; report budget-cut items with a named budget-exceeded code distinct from caller cancellation, keep already-applied items applied, and leave single-item operations unbudgeted if that was their contract. Apply identically on twin surfaces.
+- Why: The batch is the unit the caller waits on; its bound and its failure vocabulary must both be batch-shaped.
