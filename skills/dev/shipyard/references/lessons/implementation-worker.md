@@ -495,6 +495,18 @@ lessons:
   - id: iw-165
     added: 2026-12-21
     status: active
+  - id: iw-166
+    added: 2026-12-21
+    status: active
+  - id: iw-167
+    added: 2026-12-21
+    status: active
+  - id: iw-168
+    added: 2026-12-21
+    status: active
+  - id: iw-169
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1657,3 +1669,31 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: After an operator shrinks capacity to relieve pressure, a long in-flight holder keeps growing against the old cap indefinitely if no new lease intervenes (and a grow does not admit in-flight growth); the doc claim "switch applies to new charges" is false for growth, which is a new charge.
 - Do instead: Sync capacity on every growth charge before claiming, with a cheap generation check on the fast path and lock ordering that releases the config lock before taking the budget lock. Pin with a test that switches, then grows an in-flight lease with no intervening new-lease call, in both shrink and grow directions.
 - Why: The operator intent behind a capacity change is about the next byte charged, whoever charges it.
+
+## [iw-166] Count caps do not bound bytes when the key is client-controlled
+
+- Trigger: A retained map (traffic by host, DNS cache, site keying) caps entry count, but keys come from client input whose ingress limit is a large head/frame cap.
+- Pattern: Count cap times maximum key length is the real bound and can reach gigabytes of key text while the accounting claims the count cap; truncating keys with a prefix also merges distinct clients and can echo credential-shaped input.
+- Do instead: Bound at the retention point: keys within the legitimate length key byte-identically, longer keys retain under a deterministic hashed marker with no input bytes echoed. Make the marker form canonical and length-capped so a spoofed marker cannot itself exceed the bound, and make bounding idempotent so double-bounding paths agree. Audit count x max-key-length for every retained map.
+- Why: Retention bounds must be stated in bytes; a count cap over attacker-sized keys is not a memory bound.
+
+## [iw-167] Bound eviction work by evictions, not rounds
+
+- Trigger: An aggregate budget evicts globally-oldest entries across several caches, with a per-store round limit to bound work under contention.
+- Pattern: When entries were inserted alternately across caches, stamps interleave and each round frees only one or two entries, so a large legitimate store exhausts the round limit and is refused despite ample evictable room and zero contention; repeated stores churn entries before one lands.
+- Do instead: Bound total evictions per store (per-call bound plus one full cache), counting every eviction path including busy-victim fallbacks, and check admission before the bound so landing exactly at the bound succeeds. Every round evicts at least one entry or returns, so the eviction bound also bounds rounds. Pin with interleaved stamps and entry size far below the shortfall.
+- Why: Rounds are not work; bounding the wrong unit refuses progress-making operations deterministically.
+
+## [iw-168] Growth-only refusal keeps an over-budget store drainable
+
+- Trigger: Adding an aggregate byte budget over a family of user/API state stores, where refusal semantics must not trap existing state.
+- Pattern: Refusing any store operation while over budget blocks the shrinks and deletes that would drain it, and auditing only the named stores misses a sibling store in the same struct with no cap and no key cloning.
+- Do instead: Refuse only growth (positive delta past the budget, named error, checked before mutation under the lock); shrink, equal replacement, delete and read never refuse, even from an over-budget total. Audit sibling stores in the same struct and bring the uncapped variant into the aggregate with entry/count caps and cloned keys.
+- Why: A budget that cannot be drained is a lockout; the named stores are rarely the whole family.
+
+## [iw-169] Validate before destroying the live session
+
+- Trigger: A begin/replace operation ends the active session, then validates the new session's name or options.
+- Pattern: A refused begin (invalid name, over-cap option) still destroys the live session as replaced, so a bad request is a denial of service against the running session; fixing one validation leg leaves the sibling leg after the teardown.
+- Do instead: Validate every refusal-causing input before ending the active session, and pin active-session-unchanged for each invalid input class, mirroring across name and option legs. Bound sibling fields read back from planted on-disk manifests at the read point, dropping over-cap enum values rather than truncating them into plausible-looking ones.
+- Why: Refusal must be side-effect-free; teardown order is part of the error contract.
