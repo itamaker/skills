@@ -480,6 +480,15 @@ lessons:
   - id: iw-160
     added: 2026-12-20
     status: active
+  - id: iw-161
+    added: 2026-12-21
+    status: active
+  - id: iw-162
+    added: 2026-12-21
+    status: active
+  - id: iw-163
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1607,3 +1616,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: A header alone forces a maximum-size zeroed allocation, and one large chunk silently exceeds the stated buffer bound; per-connection caps look enforced while aggregate memory tracks declarations, not data.
 - Do instead: Parse and validate the header first, refuse framing violations from the header, read payload in fixed pieces into the reassembly buffer, and slice deliver inputs at the high-water mark with offset reads and amortised compaction. Keep the message cap for interop, state capacity bounds honestly (geometric growth factor, drained prefix), and pin with a declared-maximum-plus-few-bytes test.
 - Why: Retained memory should be proportional to bytes actually sent; anything else lets a peer spend your memory with a header.
+
+## [iw-161] A generation gate needs the caller's token, not the current generation at install time
+
+- Trigger: A restartable component (scheduler, watcher, subscription) where workers/loops from a previous Start generation can still call into shared state after Stop+Start, and the entry point gates only on a running flag.
+- Pattern: The entry point stamps work with whatever generation is current when it acquires the lock, so a descheduled old-generation caller installs its work under the new generation and stale work executes once after restart — even when the queued-work abort path was already fixed. The invariant "work racing Stop is dropped" looks implemented and is not.
+- Do instead: Thread the generation token through every production call site (loops pass the done channel they were started with; event closures capture the generation at subscribe time) and require token equality with the current generation under the same lock hold that installs the work. Pin with a test that fires using a dead token after restart and asserts no run and no record. If a current-generation convenience wrapper exists for tests, production callers must not use it.
+- Why: A gate that reads current state validates the present, not the caller; only a caller-carried token distinguishes stale work from fresh work.
+
+## [iw-162] Memoize resolution per decision, and let the memo die with the decision
+
+- Trigger: A rule/policy evaluation that consults an expensive resolver (DNS, directory, metadata) from many rules in one decision, where each rule resolves independently.
+- Pattern: During a resolver outage every rule pays a full timeout serially, so one decision costs rules-times-timeout; adding a process-wide cache instead trades that for stale answers across decisions and invalidation bugs.
+- Do instead: Put the memo on the decision's own context copy, share success, empty, and failure answers across all rules and sub-rules in that one decision, return copies so caller mutation cannot poison later rules, and discard the memo with the call so the next decision resolves afresh.
+- Why: The decision is the consistency unit; caching inside it bounds worst-case latency without inventing a cache-coherence problem.
+
+## [iw-163] Serving a stream incrementally changes failure semantics; state them
+
+- Trigger: Replacing a reassembling framed reader (read whole message, then deliver) with a streaming state machine that serves payload pieces into the caller buffer as they arrive.
+- Pattern: The refactor is treated as pure allocation/latency work, but three semantics silently change: a prefix already served stays served when a later fragment fails (the old reader discarded the whole message), a deadline expiry mid-frame can leave the stream resumable instead of poisoned, and error sealing must cover the partially served state.
+- Do instead: Decide each changed semantic deliberately, document it at the type, and pin with tests: prefix-served-then-error, deadline expiry at each frame phase followed by successful resume, interleaved control frames, and first-error sealing. Keep declared-length caps as validation only; retained state stays scalars plus fixed arrays.
+- Why: Callers observe partial delivery; an undocumented semantic change in a "performance" refactor is a behaviour break waiting for its first incident.

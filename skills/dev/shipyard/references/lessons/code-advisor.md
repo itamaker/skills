@@ -138,6 +138,9 @@ lessons:
   - id: ca-046
     added: 2026-12-20
     status: active
+  - id: ca-047
+    added: 2026-12-21
+    status: active
 ---
 
 # Code-advisor lessons
@@ -467,3 +470,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The helper is correct in isolation, but a caller added in the same commit violates the contract (embeds unescaped, stores unbounded), or the helper's guarantee fails on inputs shaped by the surface's own language (grouped syntax, encoded forms) that the original probe did not try.
 - Do instead: In narrow re-review, enumerate every caller of the new helper and check each against the stated contract; re-probe the original bypass class with surface-native variants, not just the exact failing inputs. Treat a false doc claim about a same-commit caller as a blocker.
 - Why: Fixes relocate trust to a contract; the contract is only as good as its least careful caller.
+
+## [ca-047] When a lane closes a stale-work window, probe the entry side, not just the queue side
+
+- Trigger: Reviewing a lane that adds generation/epoch gating to queued or in-flight work (abort on generation death, latest-wins coalescing, restart safety).
+- Pattern: The queue-side abort is correct and well tested, so review passes — while the entry point still accepts work from a dead generation because callers never present their generation and the gate reads current state. The documented invariant fails through the front door.
+- Do instead: Enumerate every production call site of the gated entry point and check what generation evidence each one presents; construct the deschedule-across-restart interleaving explicitly (timer fires, caller stalls, Stop+Start, caller resumes) and the in-flight callback-from-old-subscription variant. Require a dead-token test, not only queued-abort tests.
+- Why: Generation machinery is only as strong as its weakest entry point; fixing where work waits does not fix where work enters.
