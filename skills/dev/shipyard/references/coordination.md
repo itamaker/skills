@@ -14,11 +14,11 @@ When the subagent tool accepts a model or effort, resolve them before dispatch w
 
 When proposing to replace a subordinate in ask mode, follow the [60-second replacement window](replacement-window.md). Notify the user, keep independent work moving and resolve the decision before handing off the affected ticket.
 
-Before dispatching a ticket, check open PRs and recently pushed branches, including other sessions', for work on the same files or feature; build on that work instead of redoing it, and tell its owner. Parallel ticket branches in one repository need separate worktrees/checkouts. Otherwise serialize their checkout, edits, tests, commits, and pushes. Specify ownership before dispatch; coordinate shared interfaces before dependent edits. Workers implement one active milestone at a time and do not dispatch PMs or implementation workers.
+Before dispatching a ticket, check open PRs and recently pushed branches, including other sessions', for work on the same files or feature; build on that work instead of redoing it, and tell its owner. Dispatch independent ready tickets in parallel by default, up to the available slots, each in its own worktree/checkout; without separate worktrees, serialize their checkout, edits, tests, commits, and pushes. Serialize only tickets that touch the same files or a shared interface, and agree the interface first so dependent work can start against it. Start workers in the background where the host allows (for example a background subagent), so the coordinator is not blocked until a worker returns. Specify ownership before dispatch; coordinate shared interfaces before dependent edits. Workers implement one active milestone at a time and do not dispatch PMs or implementation workers.
 
 Choose independently reviewable behavior slices, usually 30–90 minutes of active work. Each has acceptance, dependencies, a reviewer, and a checkpoint. When remote delivery is authorized, publish a Draft PR at the first meaningful verified slice after applicable reviews; update the same PR at later verified checkpoints. After 60 minutes without a publishable checkpoint, return diff, checks, blocker, and next slice; do not make empty commits to satisfy a timer.
 
-Track `draft -> ready -> running -> review -> done`, with `blocked` and its reason available from active states. Under a [delivery policy](delivery.md#standing-delivery-policy) that deploys, `done` also requires the deploy confirmation in [delivery.md](delivery.md#deploy-and-confirm). Merge dependent PRs across repositories in dependency order, each after its prerequisites are confirmed. An early Draft PR leaves the ticket running. Review starts when all planned work and evidence are ready; done requires acceptance and the authorized delivery outcome. Checkpoint revision, worktree, branch, PR, checks, findings, and next action before interruption.
+Track `draft -> ready -> running -> review -> done`, with `blocked` and its reason available from active states. Under a [delivery policy](delivery.md#standing-delivery-policy) that deploys, `done` also requires the deploy confirmation in [delivery.md](delivery.md#deploy-and-confirm). Merge dependent PRs across repositories in dependency order, each after its prerequisites are confirmed. An early Draft PR leaves the ticket running. Review starts when all of that ticket's planned work and evidence are ready; done requires acceptance and the authorized delivery outcome. Each ticket moves on its own: review, accept and deliver it as soon as it is ready, without waiting for the other tickets of the round, unless it depends on one of them. Checkpoint revision, worktree, branch, PR, checks, findings, and next action before interruption.
 
 ## Reviews and acceptance
 
@@ -43,9 +43,14 @@ When the user asks for development to keep going without check-ins, the coordina
 - a decision only the user can make, asked once with your recommendation;
 - an empty ready queue, reported with what would make the next ticket ready.
 
-Waiting is not one of them. While CI, a deploy or a worker runs, keep the turn: poll status at a bounded interval, review or prepare the next ticket meanwhile, and act on the result in the same turn. A host that can schedule a wake-up for the coordinator may use one instead of polling. Settle reversible choices yourself and note them in the PR. Report only results worth seeing, blockers and decisions, and keep the ticket board current so progress needs no message.
+Waiting is not one of them, but waiting must never block the user. While CI, a deploy, a test run or a worker runs:
 
-If the host limits you to one push branch, keep each ticket in its own commits, say in the PR which commits belong to which ticket, and merge only when every ticket in it is accepted.
+- Run it in the background, never as one long foreground call. Anything longer than about a minute (a broad test run, a build, a deploy watch) goes to the host's background execution or to a worker started in the background.
+- Keep each step short: poll the job's status at a bounded interval, and between polls review or prepare the next ticket. On a host that delivers user messages between steps, read and answer them before the next poll; a user's question never waits for a test run to finish.
+- On a host that only delivers messages when the turn ends, prefer a scheduled wake-up or a background-task notification to polling, so the turn can end while the job runs and the user can write. Resume the round from the ticket board when woken.
+- Act on each result as it arrives: a finished worker's ticket goes to review and delivery while the others keep running. Settle reversible choices yourself and note them in the PR. Report only results worth seeing, blockers and decisions, and keep the ticket board current so progress needs no message.
+
+If the host limits you to one push branch, keep each ticket in its own commits and say in the PR which commits belong to which ticket. Merge only when every ticket in it is accepted, so keep few tickets on that branch at a time: finished work should not wait long for unfinished work.
 
 ## Round close: lessons harvest
 

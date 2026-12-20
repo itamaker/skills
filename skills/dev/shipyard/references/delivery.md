@@ -37,7 +37,7 @@ Act within the recorded policy without asking again, and say in the report what 
 
 When merging deploys to an environment the policy names, the deploy is part of the slice. A ticket under such a policy is done only when the merged commit is confirmed serving there.
 
-1. Follow the deploy to its end in the same working session. Poll its status at a bounded interval (about every minute, for at most about 30 minutes unless the pipeline is known to be slower) instead of ending the turn; a host that can schedule a wake-up may use one instead.
+1. Follow the deploy to its end in the same working session, without blocking the user: watch it in the background and poll its status at a bounded interval (about every minute, for at most about 30 minutes unless the pipeline is known to be slower), answering the user's messages between polls. A host that can schedule a wake-up may use one instead. Other tickets keep moving while one deploys.
 2. Prove the new code is serving, not only that a deploy job passed. Compare the serving revision, image tag or version endpoint with the merged commit, or probe a route or behavior that only the new commit has. A deploy can succeed while traffic stays pinned to an older revision.
 3. Read a probe against the diff: a 404 on a path is evidence only if that exact path and method are in the change.
 4. If the environment cannot be reached from where you run (an access gate, a private network), say so, confirm through the platform's own record of what is serving where you can, and report the ticket as deployed but not observed rather than verified.
