@@ -471,6 +471,15 @@ lessons:
   - id: iw-157
     added: 2026-12-20
     status: active
+  - id: iw-158
+    added: 2026-12-20
+    status: active
+  - id: iw-159
+    added: 2026-12-20
+    status: active
+  - id: iw-160
+    added: 2026-12-20
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1577,3 +1586,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Per-item timeouts multiply by item count, so the batch handler freezes for count times timeout; when a total deadline is added naively, cut-off items are reported as caller cancellations or generic failures and partial progress is misreported.
 - Do instead: Give the batch one total budget that each item inherits as remaining time; report budget-cut items with a named budget-exceeded code distinct from caller cancellation, keep already-applied items applied, and leave single-item operations unbudgeted if that was their contract. Apply identically on twin surfaces.
 - Why: The batch is the unit the caller waits on; its bound and its failure vocabulary must both be batch-shaped.
+
+## [iw-158] A retained event copy needs its own bound, separate from the exact result
+
+- Trigger: An operation returns an exact result to the caller and also stores a copy in a bounded ring/buffer (event log, history, audit trail), where each entry can carry many long keys or labels.
+- Pattern: The ring caps entry count, so retention looks bounded, but each entry retains caller-sized strings (and aliases caller memory); count cap times per-entry bytes is the real bound and can be orders of magnitude larger than the accounting claims.
+- Do instead: Build the retained copy separately with each key/label truncated and cloned at the label cap; keep the caller-facing result exact. Write the worst-case arithmetic (entries x per-entry cap) into the accounting comment, and pin total retained bytes for a max-size call in a test, including non-aliasing by backing pointer.
+- Why: Count-bounded is not byte-bounded; the copy nobody reads is the one that accumulates.
+
+## [iw-159] Scrubbing a pattern echo must tolerate pattern syntax around the secret
+
+- Trigger: Warning/error output echoes a user-supplied pattern (regex, glob, template) that may embed a credentialed URL, scrubbed by the general text credential masker.
+- Pattern: Ordinary pattern syntax intervening before the credential terminator (a group around the password, a character class inside it, a group around the host marker) defeats literal userinfo scanning, so the password survives verbatim in check/API/log output even though plain forms mask correctly.
+- Do instead: Run the credential scan over a skeleton of the text with pattern syntax bytes removed, map spans back to original offsets so interleaved syntax is masked too, and scope this to pattern echoes so general-text masking is unchanged. Pin grouped/class/quantifier variants and preserved non-credential patterns; over-masking a local part in an echo is cheap.
+- Why: The echo surface inherits the pattern language; a masker that only reads literals leaks through normal authoring.
+
+## [iw-160] Never allocate for a declared length; grow with bytes received
+
+- Trigger: A framed protocol reader (websocket, length-prefixed stream) that allocates the peer-declared payload length before reading, or a deliver path that appends a whole decoded message past its buffer high-water mark.
+- Pattern: A header alone forces a maximum-size zeroed allocation, and one large chunk silently exceeds the stated buffer bound; per-connection caps look enforced while aggregate memory tracks declarations, not data.
+- Do instead: Parse and validate the header first, refuse framing violations from the header, read payload in fixed pieces into the reassembly buffer, and slice deliver inputs at the high-water mark with offset reads and amortised compaction. Keep the message cap for interop, state capacity bounds honestly (geometric growth factor, drained prefix), and pin with a declared-maximum-plus-few-bytes test.
+- Why: Retained memory should be proportional to bytes actually sent; anything else lets a peer spend your memory with a header.

@@ -135,6 +135,9 @@ lessons:
   - id: ca-045
     added: 2026-12-20
     status: active
+  - id: ca-046
+    added: 2026-12-20
+    status: active
 ---
 
 # Code-advisor lessons
@@ -457,3 +460,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Tests exercise helpers in isolation and assert end-state amounts, so deleting the release defer, dropping the lease hand-off, or charging after allocation passes the whole suite; coverage looks thorough while the headline invariant is unpinned.
 - Do instead: For each headline invariant, name the smallest mutation that breaks it and check a test fails: end-to-end through the real pump/handler rather than the helper, baseline-return assertions after each cycle, a recording seam that observes state at allocation time, and budget sizing where double-charging refuses. Require mutation results in the fix report.
 - Why: Invariants die by one-line deletions during later refactors; only mutation-pinned tests notice.
+
+## [ca-046] Review the fix commit as new code, including its callers' contract
+
+- Trigger: A narrow re-review of a blocker fix that introduces a helper with a documented caller contract (escape before embedding, bound before storing, validate before use).
+- Pattern: The helper is correct in isolation, but a caller added in the same commit violates the contract (embeds unescaped, stores unbounded), or the helper's guarantee fails on inputs shaped by the surface's own language (grouped syntax, encoded forms) that the original probe did not try.
+- Do instead: In narrow re-review, enumerate every caller of the new helper and check each against the stated contract; re-probe the original bypass class with surface-native variants, not just the exact failing inputs. Treat a false doc claim about a same-commit caller as a blocker.
+- Why: Fixes relocate trust to a contract; the contract is only as good as its least careful caller.
