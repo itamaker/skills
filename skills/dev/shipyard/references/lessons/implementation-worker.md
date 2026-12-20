@@ -507,6 +507,15 @@ lessons:
   - id: iw-169
     added: 2026-12-21
     status: active
+  - id: iw-170
+    added: 2026-12-21
+    status: active
+  - id: iw-171
+    added: 2026-12-21
+    status: active
+  - id: iw-172
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1697,3 +1706,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: A refused begin (invalid name, over-cap option) still destroys the live session as replaced, so a bad request is a denial of service against the running session; fixing one validation leg leaves the sibling leg after the teardown.
 - Do instead: Validate every refusal-causing input before ending the active session, and pin active-session-unchanged for each invalid input class, mirroring across name and option legs. Bound sibling fields read back from planted on-disk manifests at the read point, dropping over-cap enum values rather than truncating them into plausible-looking ones.
 - Why: Refusal must be side-effect-free; teardown order is part of the error contract.
+
+## [iw-170] A bound's trim must cover every creation path, including empty-result ones
+
+- Trigger: A capped store creates an entry early in an operation, but the trim/evict call sits inside a later conditional that only runs when the operation produced a result (non-empty ordering, a match, a success).
+- Pattern: The no-result path (empty member list, no match, fallback) still retains the freshly created entry per distinct client key, so spraying keys grows the store past both its count cap and its byte aggregate forever; tests only exercise the result-producing path.
+- Do instead: Hoist the trim to cover creation itself: whenever an entry was stored and (created or grew), trim, outside result gates. Audit every creation call site for its trim, and pin with a spray test through the empty-result path asserting count and charged total stay at cap.
+- Why: Creation is the growth event; gating the bound on the operation's outcome leaves the outcome-free path unbounded.
+
+## [iw-171] Thread in-flight protection through nested trims, not just the outer one
+
+- Trigger: An operation updates entry A, then a nested helper (statistics, counters) creates entry B and runs the shared budget trim protecting only B.
+- Pattern: When A dominates the budget and B was absent (evicted earlier, or cleared by a reset that spares A), B's creation trim evicts A whole — including the update just written to the now-detached struct — instead of evicting A's oldest sub-entries last as the outer path intended. Seeding helpers that pre-create B mask it in tests.
+- Do instead: Pass a protection ref (outer entry plus helper entry) through every nested count/create helper so all trims in the operation protect the in-flight entry: sub-entries evictable last, shell never. Pin with the helper-entry-absent variant of the full-budget test, and verify the test fails on the pre-fix code.
+- Why: Protection that stops at the first helper boundary is defeated by the helper's own growth.
+
+## [iw-172] Copied fields unpin the backing buffer; substrings retain the whole input
+
+- Trigger: A parser stores string fields sliced from a large decompressed/read buffer, then caps retained entries and name bytes.
+- Pattern: Each retained substring pins the entire backing array, so the real retained memory is the input size (tens of MiB) regardless of the entry/name caps; the arithmetic in the bounds comment describes slots, not what is actually held.
+- Do instead: Copy stored fields at the retention point (string([]byte) or strings.Clone) so retained memory matches the charged arithmetic, and pin with a test that retained strings lie outside the input backing array. State worst-case retained and parse-peak figures separately, labelled as mutually exclusive maxima when they are.
+- Why: A bound computed on logical sizes is fiction while substrings pin physical buffers.
