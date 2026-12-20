@@ -110,12 +110,13 @@ verification task for the combined candidate, assigned to
 | --- | --- |
 | Worker loop | The worker runs only the checks related to the ticket's behavior and affected dependencies, and reports exact commands, selection rationale, revision, and results. |
 | Draft PR | No PR exists on Muse. The equivalent checkpoint is the worker's verified slice on the ticket branch, reported to the coordinator with revision-specific checks. |
-| Ready PR / merge candidate | Full correctness regression once per candidate, on the ticket branch, before merge. For this skill the full suite is `python3 -m unittest discover -s skills/dev/shipyard/scripts/tests -p 'test_*.py' -v` (plus `node scripts/check-skills.mjs` where the repository workflow runs it). A new head invalidates previous head evidence. |
+| Ready PR / merge candidate | The affected set for the candidate, on the ticket branch, before merge; the full suite only where [verification.md](verification.md#what-runs-before-a-merge) calls for it (high-risk lane, release, required check, or the user asks). For this skill the full suite is `python3 -m unittest discover -s skills/dev/shipyard/scripts/tests -p 'test_*.py' -v` (plus `node scripts/check-skills.mjs` where the repository workflow runs it). A new head invalidates previous head evidence. |
 | Post-merge | Smoke/integration health after the merge, checked by the coordinator (or a `verify-worker`); the main-line branch must remain healthy, investigated or reverted through the authorized process. |
 | Nightly / release | Only when the repository defines one; there is no Muse-provided nightly runner. |
 
-Implementation workers still run only related checks; full-suite
-execution belongs to the coordinator's merge-candidate stage. Reuse
+Implementation workers still run only related checks; the full suite
+runs at the coordinator's merge-candidate stage only where
+verification.md calls for it. Reuse
 passing checks and reviews for unchanged evidence at the same revision
 and environment; re-run checks affected by later changes.
 

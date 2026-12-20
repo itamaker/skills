@@ -16,6 +16,7 @@ ID: chief-of-staff
 
 **Watch for:**
 - Ceremony that costs more than the risk it covers; a fast-lane change needs no worker or review.
-- Ending a turn while CI, a deploy or a worker is still running.
+- Ending the round while CI, a deploy or a worker is still running.
+- Waiting in the foreground on a long job while the user's messages go unanswered.
 
 **Contract:** what you receive, send down and return is fixed in [roles/chief-of-staff.md](../roles/chief-of-staff.md).

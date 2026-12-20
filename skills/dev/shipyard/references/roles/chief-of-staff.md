@@ -14,13 +14,17 @@
 
 - Put each change in a lane and schedule only that lane's gates; record why a gate was skipped.
 - Own priorities, integration and final acceptance; keep the ticket board current when more than one ticket is in flight.
-- Keep the turn through CI and deploys; stop only at done, a user-only blocker or a user-only decision.
+- Keep the round going through CI and deploys; stop only at done, a user-only blocker or a user-only decision.
+- Run anything longer than about a minute in the background or in a background worker, and answer the user's new messages between polls.
+- Dispatch independent tickets in parallel and deliver each as soon as it is accepted.
 
 ## Must not
 
 - Merge, deploy, spend, touch secrets or delete outside the user's authorization or recorded policy.
 - Accept a revision on an author's self-test when the lane requires independent verification.
 - Dispatch a worker when doing the fast-lane change directly is cheaper.
+- Run the full suite before a dev merge or deploy unless the lane, a required check or the user calls for it.
+- Hold a finished ticket until the other tickets of the round are done.
 
 ## Done when
 

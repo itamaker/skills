@@ -10,7 +10,7 @@ Map the change to its behavior, touched modules, immediate consumers, and failur
 
 Report the selection and why it covers this ticket. When there are no appropriate tests, verify the observable outcome and say what remains unverified. Do not add tests that merely repeat configuration text or assert implementation details.
 
-Do not run a repository-wide test suite as the worker's default, after every edit, or again merely because a check passed. Full regression belongs to CI/integration. If a repository instruction mandates a full check or the runner cannot filter it, report that requirement to the coordinator; keep the ticket's required evidence open until the coordinator assigns CI or one explicit integration fallback. Never silently waive a mandatory check. Re-run only checks invalidated by a later change, failure, or unresolved risk.
+Do not run a repository-wide test suite as the worker's default, after every edit, or again merely because a check passed. The full suite runs only where [verification.md](verification.md#what-runs-before-a-merge) places it. If a repository instruction mandates a full check or the runner cannot filter it, report that requirement to the coordinator; keep the ticket's required evidence open until the coordinator assigns CI or one explicit integration fallback. Never silently waive a mandatory check. Re-run only checks invalidated by a later change, failure, or unresolved risk. Run a selection that takes more than about a minute in the background, and keep working on the ticket while it runs.
 
 ## Handoff
 
