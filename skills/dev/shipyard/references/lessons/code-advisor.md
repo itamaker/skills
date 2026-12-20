@@ -141,6 +141,12 @@ lessons:
   - id: ca-047
     added: 2026-12-21
     status: active
+  - id: ca-048
+    added: 2026-12-21
+    status: active
+  - id: ca-049
+    added: 2026-12-21
+    status: active
 ---
 
 # Code-advisor lessons
@@ -477,3 +483,17 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The queue-side abort is correct and well tested, so review passes — while the entry point still accepts work from a dead generation because callers never present their generation and the gate reads current state. The documented invariant fails through the front door.
 - Do instead: Enumerate every production call site of the gated entry point and check what generation evidence each one presents; construct the deschedule-across-restart interleaving explicitly (timer fires, caller stalls, Stop+Start, caller resumes) and the in-flight callback-from-old-subscription variant. Require a dead-token test, not only queued-abort tests.
 - Why: Generation machinery is only as strong as its weakest entry point; fixing where work waits does not fix where work enters.
+
+## [ca-048] Guards that match one spelling fail when a later stage canonicalizes variants
+
+- Trigger: A pipeline deletes or validates a sensitive field by exact spelling (lowercase header name, exact key form) before hooks/rewrites run, and a later stage accepts or canonicalizes case/format variants of the same field.
+- Pattern: The guard looks complete and its tests pass on the canonical spelling, while a variant set after the guard is neatly canonicalized and forwarded — credentials and hop-by-hop fields leak through the spelling the guard never saw.
+- Do instead: Probe every casing/format variant at every stage boundary, especially fields introduced after the guard; require the drop/validation at the final synthesis point under a fold-insensitive match, with a wire test where the variant is set by the post-guard stage.
+- Why: A guard is only as strong as the last stage that can reintroduce the field.
+
+## [ca-049] Charge the retained form, not the wire form
+
+- Trigger: A budget charges bytes as they arrive on the wire, but the retained representation is a parsed map/slice whose per-entry overhead multiplies small entries, or a slice whose capacity exceeds its length.
+- Pattern: Many tiny fields retain several times their wire bytes with zero growth charge, and a capped list retains a full-size backing array behind a handful of entries; the arithmetic claim is true of the wire and false of memory.
+- Do instead: Compute growth against the retained-form size (map-form bytes minus wire baseline, clipped slice capacity), state the per-entry allowance, and pin with a many-tiny-entries test plus a capacity assertion on retained slices.
+- Why: Budgets bound memory, and memory holds the parsed form, not the bytes that produced it.

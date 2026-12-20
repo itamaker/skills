@@ -489,6 +489,12 @@ lessons:
   - id: iw-163
     added: 2026-12-21
     status: active
+  - id: iw-164
+    added: 2026-12-21
+    status: active
+  - id: iw-165
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1637,3 +1643,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The refactor is treated as pure allocation/latency work, but three semantics silently change: a prefix already served stays served when a later fragment fails (the old reader discarded the whole message), a deadline expiry mid-frame can leave the stream resumable instead of poisoned, and error sealing must cover the partially served state.
 - Do instead: Decide each changed semantic deliberately, document it at the type, and pin with tests: prefix-served-then-error, deadline expiry at each frame phase followed by successful resume, interleaved control frames, and first-error sealing. Keep declared-length caps as validation only; retained state stays scalars plus fixed arrays.
 - Why: Callers observe partial delivery; an undocumented semantic change in a "performance" refactor is a behaviour break waiting for its first incident.
+
+## [iw-164] A truncated measurement is a lower bound; exact deltas must not drain it
+
+- Trigger: Accounting charges a store/directory from a scan that stops early at a cap (truncated lower bound), while later shrink/delete operations subtract exact deltas from the charged figure.
+- Pattern: Repeated exact subtractions drain the lower bound to zero while real data remains, so the aggregate admits a full new budget on top of the residue; the invariant comment still claims admission rests on exact figures.
+- Do instead: Mark truncated entries, make delta adjustments a no-op on them, and floor the scan stop at the aggregate cap so a truncated charge itself refuses growth until a refusal-path rescan can measure exactly. Pin with a truncated-charge-plus-deletes test that ends in an exact rescan and exact-cap admission.
+- Why: A lower bound minus exact deltas is neither a bound nor exact; accounting must know which kind of number it holds.
+
+## [iw-165] A capacity switch must sync on growth, not on the next new lease
+
+- Trigger: A tunable aggregate budget whose capacity is re-resolved when a new lease/handle is created, while existing leases grow through a direct charge path.
+- Pattern: After an operator shrinks capacity to relieve pressure, a long in-flight holder keeps growing against the old cap indefinitely if no new lease intervenes (and a grow does not admit in-flight growth); the doc claim "switch applies to new charges" is false for growth, which is a new charge.
+- Do instead: Sync capacity on every growth charge before claiming, with a cheap generation check on the fast path and lock ordering that releases the config lock before taking the budget lock. Pin with a test that switches, then grows an in-flight lease with no intervening new-lease call, in both shrink and grow directions.
+- Why: The operator intent behind a capacity change is about the next byte charged, whoever charges it.
