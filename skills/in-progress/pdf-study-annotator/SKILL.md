@@ -7,6 +7,14 @@ description: Annotate PDFs for study across subjects and languages. Use when a r
 
 Produce a separate study copy. Preserve the source, its reading order, and existing editorial emphasis. Work locally when possible. Keep private pages, extracted text and annotation plans out of shared repositories.
 
+## Ask about paper size first
+
+At the start of each job, ask once for the whole batch unless the user has already specified the paper choice for this job. Use the user's language.
+
+> Would you like to keep each original PDF page size and orientation (default), or change the paper size? If changing it, which size should I use?
+
+Offer the original as the first and default option. Preserve each page individually, including mixed sizes and orientations, if the user chooses the default or gives no preference. If the user requests a change without a target, ask for the target before resizing. Continue read-only inspection while waiting. Only resize on explicit instruction. A request to annotate, translate, or print does not imply permission to change the PDF page size.
+
 ## Choose the learning task
 
 Use the user's latest instructions and carry forward compatible choices from earlier revisions. Apply only the requested modes. For an open-ended request to annotate a PDF for study, start with key concepts in the original language.
