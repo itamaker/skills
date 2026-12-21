@@ -97,27 +97,27 @@ lessons:
 General lessons for the implementation-worker role. Read at entry,
 before starting work. Protocol: [lessons.md](../lessons.md).
 
-This file holds the core lessons, condensed. The remaining lessons
-keep their original wording and ids in the detail files below; open
-the one matching your lane's surface before starting, in addition to
-this file. Ids iw-001 to iw-200 are allocated across this file and
-the detail files; the next new lesson is iw-201, assigned by the
-coordinator, and ids are never reused.
+Core lessons, condensed. The rest keep their original wording and
+ids in the detail files below; open the one matching your lane's
+surface before starting. Ids iw-001 to iw-200 are allocated across
+this file and the detail files; the next new lesson is iw-201,
+assigned by the coordinator, and ids are never reused.
 
 Detail files (open with muse.read):
 
-- [evidence-and-harnesses.md](../lessons-detail/evidence-and-harnesses.md) — harnesses, fail-proofs, seams, evidence records.
-- [redaction-and-secrets.md](../lessons-detail/redaction-and-secrets.md) — scrubbers, masking, credential classification, echo surfaces.
-- [bounds-and-accounting.md](../lessons-detail/bounds-and-accounting.md) — caps, budgets, retention, eviction, quadratic scans.
-- [concurrency-generations-and-pools.md](../lessons-detail/concurrency-generations-and-pools.md) — races, generations, memo/singleflight, pools.
-- [parsing-config-and-surfaces.md](../lessons-detail/parsing-config-and-surfaces.md) — parsers, config semantics, canonicalisation, diagnostics.
-- [protocols-and-transports.md](../lessons-detail/protocols-and-transports.md) — framing, handshakes, reply parsing, close behaviour.
+- [evidence-and-harnesses.md](../lessons-detail/evidence-and-harnesses.md) — harnesses, fail-proofs, seams, evidence.
+- [redaction-and-secrets.md](../lessons-detail/redaction-and-secrets.md) — scrubbers, masking, echo surfaces.
+- [bounds-and-accounting.md](../lessons-detail/bounds-and-accounting.md) — caps, budgets, retention, eviction.
+- [concurrency-and-generations.md](../lessons-detail/concurrency-and-generations.md) — races, generations, event sources.
+- [pools-caches-and-memos.md](../lessons-detail/pools-caches-and-memos.md) — pool retirement, caches, memo invalidation.
+- [parsing-config-and-surfaces.md](../lessons-detail/parsing-config-and-surfaces.md) — parsers, config, diagnostics.
+- [protocols-and-transports.md](../lessons-detail/protocols-and-transports.md) — framing, handshakes, close behaviour.
 
 ## [iw-001] Check which copy is canonical before asserting a contradiction
 
 - Trigger: The same document exists in two places and they disagree.
 - Pattern: Reading the first copy found and asserting the other is wrong.
-- Do instead: Verify which copy is canonical (modification time, which copy the work cites) before asserting a contradiction.
+- Do instead: Verify which copy is canonical (modification time, which copy the work cites) first.
 - Why: A stale copy is not evidence of an error; a false correction then has to be undone.
 
 ## [iw-010] Search for an existing unwired implementation; build only the seam
@@ -125,7 +125,7 @@ Detail files (open with muse.read):
 - Trigger: A lane to add a capability.
 - Pattern: Implementing the capability from scratch.
 - Do instead: Search first for an existing implementation behind a missing seam; if one exists, build only the wiring.
-- Why: Re-implementing wastes the lane and risks two divergent implementations.
+- Why: Re-implementing wastes the lane and risks divergence.
 
 ## [iw-013] Fix the defect class, not the instance
 
@@ -179,8 +179,8 @@ Detail files (open with muse.read):
 ## [iw-053] A capability predicate is a routing decision
 
 - Trigger: Adding a refusal for a combination in code with a SupportsX predicate plus a Connect/Open that can fail.
-- Pattern: Making SupportsX return false as honest reporting, while callers route false to a fallback (direct/next-best) and true-plus-open-failure drops fail-closed.
-- Do instead: Trace every caller branch for both values first; for drop/refuse keep the predicate true and refuse at open with a typed error; pin the predicate for every affected combination.
+- Pattern: Making SupportsX return false, while callers route false to a fallback and true-plus-open-failure drops fail-closed.
+- Do instead: Trace every caller branch for both values; for drop/refuse keep the predicate true and refuse at open with a typed error; pin it for every affected combination.
 - Why: Unsupported-use-fallback versus supported-will-refuse is fail-open versus fail-closed.
 
 ## [iw-096] Unknown names in routing config must fail closed
@@ -193,7 +193,7 @@ Detail files (open with muse.read):
 ## [iw-088] A redactor duplicated per package drifts; single-source it
 
 - Trigger: Secret-bearing values are echoed from many packages, each with its own redaction helper or key set (iw-068).
-- Pattern: Copies diverge on query, path, and authority-slot stripping; some surface always leaks, and wrapped transport errors embed the full value.
+- Pattern: Copies diverge on query, path, and authority stripping; some surface always leaks; wrapped errors embed the full value.
 - Do instead: One canonical redactor in the lowest shared package; redact at result/trace/error construction; keep internal identity verbatim, redact only at report boundaries; sanitize wrapped errors.
 - Why: Redaction completeness is a single-source property; per-surface passes guarantee a missed surface.
 
@@ -201,14 +201,14 @@ Detail files (open with muse.read):
 
 - Trigger: Redacting secrets from output serialized to JSON or another escaping format.
 - Pattern: Text-scrubbing the serialized string; escaping (unicode escapes for &, <, >, backslash-escaped quotes) makes the plain secret unmatchable and it survives decodably.
-- Do instead: Scrub the decoded structure before marshaling, walking strings, keys, and numbers; test with a secret containing &, <, >, quote, and backslash.
+- Do instead: Scrub the decoded structure before marshaling, walking strings, keys, and numbers; if post-scrubbing is unavoidable, scrub every escaped form too; test with a secret containing &, <, >, quote, and backslash, asserting output still parses.
 - Why: Escaping is reversible encoding, not redaction.
 
 ## [iw-107] Redaction completeness needs a generated probe matrix, not examples
 
 - Trigger: Credential masking over free text: keys, separators, quoting, encodings, nesting.
 - Pattern: Example-driven fixes pass each review and leak the next variant: bracket-led values, block scalars, encoded delimiters.
-- Do instead: Generate keys x separators x quoting x encoding x nesting x entry points; assert secret and tail absent, innocuous lookalikes unchanged; fix structurally in the shared helper; document indistinguishable residuals.
+- Do instead: Generate keys x separators x quoting x encoding x nesting x entry points; assert secret and tail absent, innocuous lookalikes unchanged; fix structurally in the shared helper (normalized key matching, value consumed to field delimiter, whole quoted/block values); document indistinguishable residuals.
 - Why: The variant space is combinatorial; only a generated matrix explores it faster than reviewers find holes.
 
 ## [iw-047] Refuse oversized input before allocating sequence state or encoding
@@ -228,7 +228,7 @@ Detail files (open with muse.read):
 ## [iw-083] Caps on records and values do not bound distinct-key map allocation
 
 - Trigger: Bounding parse memory with caps on lines, records, values, and intervals, while a map builds a fresh inner collection per distinct key.
-- Pattern: Maximum records each with a distinct key allocate one inner map per key, defeating the anti-amplification purpose.
+- Pattern: Maximum records each with a distinct key allocate one inner map per key, defeating anti-amplification.
 - Do instead: Enumerate every input-controlled allocation count and cap each by name before allocating; test rejection at cap-plus-one distinct keys.
 - Why: Amplification lives in whichever dimension is uncapped.
 
@@ -236,19 +236,19 @@ Detail files (open with muse.read):
 
 - Trigger: A framed reader allocates the peer-declared payload length before reading.
 - Pattern: A header alone forces maximum-size allocation; one large chunk exceeds the buffer bound; memory tracks declarations, not data.
-- Do instead: Validate the header, refuse violations from it, read in fixed pieces, slice deliver inputs at the high-water mark; pin declared-maximum-plus-few-bytes.
+- Do instead: Validate the header, refuse violations from it, read in fixed pieces, slice deliver inputs at the high-water mark; state capacity bounds honestly (growth factor, drained prefix); pin declared-maximum-plus-few-bytes.
 - Why: Retained memory should be proportional to bytes actually sent.
 
 ## [iw-155] Charge the aggregate budget before allocating, release on every path
 
 - Trigger: A global memory budget over buffered bodies many legs allocate.
 - Pattern: Charging after read/decode bounds retention not peak; a leg that forgets to charge, or an error path that forgets to release, bypasses or drains the aggregate.
-- Do instead: Charge from a size known before allocation and true up after; deferred exactly-once release; atomic true-up under one lock; state whether the budget caps retained bytes, peak, or holding time.
+- Do instead: Charge from a size known before allocation and true up after; deferred exactly-once release; atomic true-up under one lock; state whether the budget caps retained bytes, peak, or holding time, and which separately bounded buffers are uncharged.
 - Why: An aggregate budget is only as strong as its least-charged leg and leakiest error path.
 
 ## [iw-065] A waiter timeout does not bound the work it spawned
 
-- Trigger: Bounding concurrent opens/dials/queries with caller deadlines and a semaphore while work runs in a spawned task that may ignore cancellation.
+- Trigger: Bounding concurrent work with caller deadlines and a semaphore while spawned tasks may ignore cancellation.
 - Pattern: Waiters time out and free slots; abandoned workers accumulate holding sockets, and duplicate work multiplies load.
 - Do instead: Per-key singleflight retained until the worker returns; joiners wait with own deadlines; the worker stores or discards the result; pin with a cancellation-ignoring fake keeping invocation count at one.
 - Why: Deadlines bound waiting, not working; only retaining the in-flight entry bounds the work.
@@ -258,34 +258,34 @@ Detail files (open with muse.read):
 - Trigger: An opt-in/opt-out scheduler where disabling must guarantee no new work starts after revocation returns.
 - Pattern: Checking the enabled flag under a lock, unlocking, then firing; a disable lands in the window and work still starts.
 - Do instead: Fire under the same lock guarding enabled state in every firing path; document trigger must be non-blocking and never re-enter; trace the production trigger to prove it.
-- Why: Off means off is a linearization property, not a flag check.
+- Why: Off means off is a linearization property, not a flag check. Work already started may complete; it linearized before revocation.
 
 ## [iw-041] Epoch-guard async completions after clearing sensitive UI state
 
 - Trigger: A UI clears sensitive state on logout/auth failure/navigation while rendering requests are in flight.
 - Pattern: Clearing only rendered panels; a pre-clear request completes after and repopulates them; alternate entry points bypass the clear.
-- Do instead: Clear in the single funnel every entry path passes through, bump a generation counter there, and check the captured epoch before rendering on success and error alike.
+- Do instead: Clear in the single funnel every entry path passes through, bump a generation counter there, and check the captured epoch before rendering on success and error alike, still resetting busy flags; harness a response held mid-flight, released after the clear, asserting nothing renders.
 - Why: Without a generation check, in-flight work undoes the clear.
 
 ## [iw-077] Config-derived runtime state must be re-derived at the single load choke point
 
 - Trigger: Runtime state derived from configuration is installed at startup while config can switch or reload at runtime.
 - Pattern: Patching each switch path while the data path keeps the startup value and caches keep answering.
-- Do instead: Re-derive at the single assignment point every load funnels through, atomically with the swap; flush dependent caches; generation-guard in-flight work; enumerate load paths by searching for the assignment.
+- Do instead: Re-derive at the single assignment point every load funnels through, atomically with the swap; flush dependent caches; generation-guard in-flight work.
 - Why: One choke point holds for paths nobody remembered.
 
 ## [iw-080] Cache authority must include every dimension that changes trust
 
 - Trigger: A cache keyed by endpoint display name whose entries are trusted for security decisions, reachable over transports with different trust.
-- Pattern: Qualifying hits by name alone, so a weak-transport answer satisfies a later strict lookup after a switch.
+- Pattern: Qualifying hits by name alone, so a weak-transport answer satisfies a later strict lookup.
 - Do instead: Store transport kind and every trust dimension; exact match on hit; missing kind is no authority; thread capture-time generation into the store guard; test cross-kind poisoning end to end.
 - Why: A cache entry's authority is the weakest path that could have produced it.
 
 ## [iw-085] Pool keyed without the resolution authority reuses connections across switches
 
-- Trigger: Long-lived clients whose dialer resolves through a switchable authority, with idle pooling (see also iw-121, iw-124).
+- Trigger: Long-lived clients resolving through a switchable authority, with idle pooling (iw-121, iw-124).
 - Pattern: Dialling is authority-correct but pool reuse never re-dials, so requests ride connections from the previous authority; redirect hops and switch-back resurrect retired pools.
-- Do instead: Key pools by monotonic authority generation captured at dispatch; close retired idle connections when in-flight bodies complete; test authority A to B to A with accepted-connection counts.
+- Do instead: Key pools by monotonic authority generation captured at dispatch; close retired idle connections when in-flight bodies complete; test authority A to B to A with accepted-connection counts; audit sibling clients and document residuals by name.
 - Why: Authority must bound reuse, not just dialling; a pool is part of the trust boundary.
 
 ## [iw-111] Moving work off the handler goroutine moves it out of panic recovery
@@ -299,14 +299,14 @@ Detail files (open with muse.read):
 
 - Trigger: A strict parser where invalid values must refuse by name instead of being silently dropped.
 - Pattern: Treating zero/empty as invalid when the format defines them as unknown/disabled and generators emit them for unset.
-- Do instead: Check spec semantics for zero/empty/list spellings before the refusal table; accept and carry defined defaults exactly; pin both directions; record producer-only acceptance as an explicit compatibility decision.
+- Do instead: Check spec semantics for zero/empty/list spellings first; accept and carry defined defaults exactly; pin both directions; record producer-only acceptance as a compatibility decision.
 - Why: Strictness against silent drops must not break defined spellings.
 
 ## [iw-113] Validate the destination once at entry, in the units every consumer uses
 
 - Trigger: A request target parsed at entry, then matched by rules and re-encoded by downstream dialers.
 - Pattern: Loose entry parsing while encoders truncate to a narrower type, so routing decides on one port and the wire dials another.
-- Do instead: One unified authority parser at entry refusing by name before routing, plus a range check at the dispatch choke point; test rule-versus-wire agreement with zero dials.
+- Do instead: One unified authority parser at entry refusing by name before routing, plus a dispatch choke-point range check; test rule-versus-wire agreement, zero dials.
 - Why: Agreement between decision and action is a cross-component invariant.
 
 ## [iw-130] Validate the raw line before any trim
@@ -320,5 +320,5 @@ Detail files (open with muse.read):
 
 - Trigger: A begin/replace operation ends the active session, then validates the new name or options.
 - Pattern: A refused begin still destroys the live session; fixing one validation leg leaves the sibling after teardown.
-- Do instead: Validate every refusal-causing input before ending the active session; pin active-session-unchanged per invalid class on both legs.
+- Do instead: Validate every refusal-causing input before ending the active session; pin active-session-unchanged per invalid class on both legs; bound sibling fields read from on-disk manifests, dropping over-cap enum values rather than truncating them into plausible ones.
 - Why: Refusal must be side-effect-free; teardown order is part of the error contract.
