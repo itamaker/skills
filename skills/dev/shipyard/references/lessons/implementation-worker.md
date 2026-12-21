@@ -552,6 +552,12 @@ lessons:
   - id: iw-184
     added: 2026-12-21
     status: active
+  - id: iw-185
+    added: 2026-12-21
+    status: active
+  - id: iw-186
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1847,3 +1853,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Malformed inputs (bad escapes, embedded tabs) reach the fallback and are silently rewritten to a different valid request instead of refused — a regression from any prior strict behaviour and a parser-differential surface.
 - Do instead: Make every parse failure a generic non-echoing refusal; grep the resolver for remaining default-value branches and justify each as intentional canonicalisation, not error recovery. Test the malformed shapes at unit and wire level asserting refusal and zero downstream dials.
 - Why: Rewriting a request the peer did not send serves the wrong resource under the right authority; refusing costs one error response.
+
+## [iw-185] Split quiet and explain evaluation, differential-test them
+
+- Trigger: A hot decision path always builds human-readable trace/explain output that only diagnostics consume.
+- Pattern: Per-candidate string formatting and redaction dominate allocations on late-match/fallthrough shapes, while the live caller discards the trace.
+- Do instead: One evaluator with an explain flag: identical matching, callback order/counts and short-circuiting, skipping only reason construction and explain-only collections. Differential-test quiet vs explain over every branch (policy, index, callback counts, nested shape) and benchmark allocs on the worst shape.
+- Why: Trace cost paid per request for a diagnostic nobody reads is pure overhead; a flag split without differential tests invites semantic drift.
+
+## [iw-186] Canonicalised output must itself be valid in the target grammar
+
+- Trigger: Code canonicalises a peer-supplied value (host, authority, identifier) for matching and forwarding.
+- Pattern: Canonical form uses an internal/raw spelling (bare separator, unescaped zone) that is invalid in the wire grammar, so forwarding rewrites a correct input into a malformed one and downstream parsers diverge.
+- Do instead: Emit the canonical value in the strictest consumer's spelling (percent-encoded separators where the grammar requires), audit every caller feeding the shared helper for double-encoding, and pin the canonical expectation on every surface that emits it.
+- Why: Canonicalisation is a rewrite; a rewrite into invalid syntax is a new bug wearing a normalisation label.

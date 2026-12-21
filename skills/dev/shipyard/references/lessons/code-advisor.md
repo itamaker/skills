@@ -147,6 +147,9 @@ lessons:
   - id: ca-049
     added: 2026-12-21
     status: active
+  - id: ca-050
+    added: 2026-12-21
+    status: active
 ---
 
 # Code-advisor lessons
@@ -497,3 +500,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Many tiny fields retain several times their wire bytes with zero growth charge, and a capped list retains a full-size backing array behind a handful of entries; the arithmetic claim is true of the wire and false of memory.
 - Do instead: Compute growth against the retained-form size (map-form bytes minus wire baseline, clipped slice capacity), state the per-entry allowance, and pin with a many-tiny-entries test plus a capacity assertion on retained slices.
 - Why: Budgets bound memory, and memory holds the parsed form, not the bytes that produced it.
+
+## [ca-050] Flag sibling-lane grammar merges that hardcode a context parameter
+
+- Trigger: Two parallel lanes edit the same parser/validator, one unifying the grammar, the other parameterising it for a second context (different default port, scheme, or mode).
+- Pattern: Each lane is correct alone; a naive textual merge keeps the unified wrapper with the first context's hardcoded parameter, silently breaking valid inputs in the second context.
+- Do instead: In review, name the merge resolution explicitly: parameterise the context value through the shared grammar at every return site, and require tests pinning both contexts' defaults after the merge.
+- Why: Merge conflicts are visible; semantic parameter loss is not — it passes the first context's tests while breaking the second.
