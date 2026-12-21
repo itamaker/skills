@@ -1,0 +1,4 @@
+interface:
+  display_name: "PDF Study Annotator"
+  short_description: "Mark concepts, vocabulary, and writing patterns in PDFs"
+  default_prompt: "Use $pdf-study-annotator to annotate the key concepts in this PDF and verify the study copy."
