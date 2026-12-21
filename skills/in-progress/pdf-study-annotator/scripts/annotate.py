@@ -4,9 +4,28 @@ import argparse
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 
-import pymupdf as pdf
+MIN_PYTHON = (3, 9)
+MIN_PYMUPDF = (1, 24, 3)
+
+
+def load_pdf():
+    if sys.version_info < MIN_PYTHON:
+        raise SystemExit("Python 3.9 or newer is required. See references/helper.md.")
+    minimum = ".".join(map(str, MIN_PYMUPDF))
+    hint = (f'Activate a virtual environment and run python -m pip install --upgrade "PyMuPDF>={minimum}". '
+            f"Current interpreter: {sys.executable}. See references/helper.md.")
+    try:
+        import pymupdf
+    except (ImportError, OSError) as error:
+        raise SystemExit(f"Cannot load PyMuPDF ({error}). {hint}") from None
+    version = getattr(pymupdf, "VersionBind", "")
+    match = re.match(r"^(\d+)\.(\d+)\.(\d+)", version)
+    if not match or tuple(map(int, match.groups())) < MIN_PYMUPDF:
+        raise SystemExit(f"Unsupported PyMuPDF version: {version or 'unknown'}. {hint}")
+    return pymupdf
 
 
 def extract(page):
@@ -119,12 +138,24 @@ def apply(doc, plan, digest, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
+    parser.add_argument("source", type=Path, nargs="?")
+    parser.add_argument("--check-deps", action="store_true",
+                        help="Check Python and PyMuPDF without reading a PDF")
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    global pdf
+    if args.check_deps:
+        if args.source or args.plan or args.output:
+            parser.error("Use --check-deps on its own")
+        pdf = load_pdf()
+        print(f"Python {sys.version.split()[0]}, PyMuPDF {pdf.VersionBind} ({sys.executable})")
+        return
+    if not args.source:
+        parser.error("Provide a source PDF or use --check-deps")
     if bool(args.plan) != bool(args.output):
         parser.error("Supply --plan and --output together")
+    pdf = load_pdf()
     source = args.source.read_bytes()
     digest = hashlib.sha256(source).hexdigest()
     with pdf.open(stream=source, filetype="pdf") as doc:

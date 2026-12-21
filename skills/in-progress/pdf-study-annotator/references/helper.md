@@ -1,6 +1,40 @@
 # Apply a reviewed plan
 
-Use Python 3.9+ and PyMuPDF 1.24.3+ in the active environment. If missing, install with `python3 -m pip install "PyMuPDF>=1.24.3"` in a virtual environment. Run from the skill directory or resolve the script relative to this skill.
+## Check the environment
+
+The local annotation helper requires Python 3.9+ and one direct third-party package, PyMuPDF 1.24.3+. The remaining imports use the standard library. Reading the study instructions requires no Python packages. OCR and translation tools depend on the workflow you choose.
+
+From the skill directory, run:
+
+```sh
+python3 scripts/annotate.py --check-deps
+```
+
+Success prints both versions and the interpreter path. A failed check exits with a nonzero status and setup guidance. Normal indexing and annotation run the same checks. The check never reads a PDF or installs packages.
+
+## Install only when needed
+
+If Python is missing or too old, install a supported Python 3 release first. If PyMuPDF is missing, outdated or fails to load, use an isolated environment outside the skill folder. On macOS or Linux:
+
+```sh
+python3 -m venv "$HOME/.venvs/pdf-study-annotator"
+. "$HOME/.venvs/pdf-study-annotator/bin/activate"
+python3 -m pip install --upgrade "PyMuPDF>=1.24.3"
+python3 scripts/annotate.py --check-deps
+```
+
+On Windows PowerShell:
+
+```powershell
+py -3 -m venv "$HOME\.venvs\pdf-study-annotator"
+$python = "$HOME\.venvs\pdf-study-annotator\Scripts\python.exe"
+& $python -m pip install --upgrade "PyMuPDF>=1.24.3"
+& $python scripts/annotate.py --check-deps
+```
+
+Run subsequent commands with the same interpreter. In PowerShell replace `python3` with `& $python`. In a new shell, reactivate the environment or use its interpreter path directly.
+
+## Index and annotate
 
 ```sh
 python3 scripts/annotate.py draft.pdf > lines.jsonl
