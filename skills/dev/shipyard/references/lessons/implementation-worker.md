@@ -525,6 +525,24 @@ lessons:
   - id: iw-175
     added: 2026-12-21
     status: active
+  - id: iw-176
+    added: 2026-12-21
+    status: active
+  - id: iw-177
+    added: 2026-12-21
+    status: active
+  - id: iw-178
+    added: 2026-12-21
+    status: active
+  - id: iw-179
+    added: 2026-12-21
+    status: active
+  - id: iw-180
+    added: 2026-12-21
+    status: active
+  - id: iw-181
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1757,3 +1775,45 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: One path deletes from the map directly without releasing its charge (or releases twice), so the charged total drifts from reality and the cap either leaks headroom forever or admits unbounded growth; grep-level review misses it among many delete sites.
 - Do instead: Funnel all removals through a single helper that deletes and releases exactly once, charge each component at exactly one point (e.g. address only on the fragment that first carries it), and audit with a grep that no other delete on the map exists. Pin charge-unchanged tests for duplicate/inconsistent arrivals and exact totals after each removal path.
 - Why: Accounting invariants survive only when there is one place that can break them.
+
+## [iw-176] A semaphore bounds running work, not the queue behind it
+
+- Trigger: Expensive shared work (issuance, fetch, compile) is singleflighted behind a semaphore, with callers carrying their own deadlines.
+- Pattern: The semaphore caps concurrent execution while distinct-key flights, per-flight waiters, and queue-wait time grow without bound; a setup deadline abandons the caller but the queued work keeps accumulating, and a comment claims the bound comes from the work's own timeouts.
+- Do instead: Cap in-flight-plus-queued flights, waiters, and queue-wait time as separate dimensions, failing fast with a named error past the caps. When a caller — including the flight's leader — hits its deadline, detach the shared flight from that caller's cancellation so remaining waiters and still-valid cache population survive; detached executions count against the flight cap, never spawn uncapped replacements.
+- Why: Every queue dimension needs its own bound; bounding execution alone leaves the queue as the unbounded resource.
+
+## [iw-177] Strip hop-scoped fields at the forwarding boundary, both directions
+
+- Trigger: A proxy/forwarder must remove hop-scoped fields (hop-by-hop headers, per-hop auth) while hooks or rewrites legitimately inspect inbound traffic.
+- Pattern: Stripping at ingress blinds hooks; stripping only the credential direction leaves the challenge crossing to the wrong hop, inviting credentials meant for a different hop; hooks re-add stripped fields after an ingress guard.
+- Do instead: Strip at the forwarding boundary, after hooks/rewrites: hooks still see inbound fields, boundary stripping catches re-addition — only the boundary gives both properties. Strip both directions of a hop-scoped credential exchange (challenge and response); one direction alone either leaks the credential or strands the challenge.
+- Why: Hop scope is a property of the forwarding act, so the forwarding boundary is the one place that can enforce it completely.
+
+## [iw-178] Audit every branch consuming a buffered reader's leftover bytes
+
+- Trigger: A buffered reader extracts leftover/pipelined bytes past a parsed head, and multiple branches (tunnel, intercept, replay) consume the connection afterwards.
+- Pattern: One branch replays the leftover correctly while another tunnels the raw connection and silently discards the extracted bytes; well-behaved peers wait for the reply before sending, so the loss only hits peers that pipeline.
+- Do instead: Give the leftover a single ownership contract every branch honours (prefix-replay wrapper inside accounting), and pin it with a peer that pipelines the next flight in the same write as the head, plus the split-write form.
+- Why: Bytes already read from the socket exist only in the buffer; any branch that forgets them corrupts the stream for exactly the peers that pipeline.
+
+## [iw-179] An advertised peer limit read and discarded is a latent interop bug
+
+- Trigger: A protocol handshake carries a peer-advertised limit (maximum packet, window, frame size) that the implementation parses but does not store.
+- Pattern: Writes chunk at the local limit only, exceeding what stricter peers accept; degenerate advertisements (zero, tiny) have no defined policy, and clamping up past the peer's stated limit violates the negotiation.
+- Do instead: Store the advertised limit, cap by min(local, peer), and decide the degenerate-value policy explicitly — refuse below a documented floor rather than clamp up. Pin chunking at a small advertised value and the floor boundary.
+- Why: Negotiation fields exist because peers differ; ignoring one works only against peers as permissive as the test fixture.
+
+## [iw-180] Validate reply envelopes and closed-set length discriminators
+
+- Trigger: A client parses a peer reply whose tail length is determined by a discriminator field (address type, frame kind) after an outcome byte.
+- Pattern: Only the outcome is checked; an unknown discriminator defaults to a zero-length tail, so the peer's remaining bytes are delivered as application payload — stream desync and byte injection by a confused or malicious peer.
+- Do instead: Validate the envelope (version, reserved fields) before the outcome byte, and treat every length-determining discriminator as a closed set: unknown values refuse by name, never default. Mirror any stricter sibling parser in the same package, and assert non-delivery/non-echo of peer bytes in tests.
+- Why: A length the parser cannot determine is not zero; defaulting it hands stream framing to the peer.
+
+## [iw-181] Keep the downstream guard on a parser-guaranteed invariant
+
+- Trigger: A parser guarantees an invariant (index within range, count within bounds) that downstream code relies on for a slice index or allocation size.
+- Pattern: The downstream check is removed as redundant, leaving the only panic surface in the path resting entirely on the parser; a later parser change or a direct internal caller turns it into a crash in a shared goroutine.
+- Do instead: Keep the downstream guard if it is the only panic surface — it is cheap insurance against parser changes, placed before any state is created so rejection is side-effect-free. Mutation-check the pin by removing the guard and feeding the downstream entry an invariant-violating input directly; the test must panic without the guard and pass with it.
+- Why: Invariants enforced in two places survive refactors of either; a guard whose removal no test notices is decoration.
