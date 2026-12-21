@@ -543,6 +543,15 @@ lessons:
   - id: iw-181
     added: 2026-12-21
     status: active
+  - id: iw-182
+    added: 2026-12-21
+    status: active
+  - id: iw-183
+    added: 2026-12-21
+    status: active
+  - id: iw-184
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1817,3 +1826,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The downstream check is removed as redundant, leaving the only panic surface in the path resting entirely on the parser; a later parser change or a direct internal caller turns it into a crash in a shared goroutine.
 - Do instead: Keep the downstream guard if it is the only panic surface — it is cheap insurance against parser changes, placed before any state is created so rejection is side-effect-free. Mutation-check the pin by removing the guard and feeding the downstream entry an invariant-violating input directly; the test must panic without the guard and pass with it.
 - Why: Invariants enforced in two places survive refactors of either; a guard whose removal no test notices is decoration.
+
+## [iw-182] A cap enforced only on creation is not a bound
+
+- Trigger: A pool/cache cap is enforced when a new entry is created or when an entry idles, but entries can also settle idle via failure paths (dial error, abandoned open) that skip both.
+- Pattern: Concurrent creations whose operations all fail leave the pool over cap; later traffic to existing entries never re-enforces, and rotating use keeps idle timers fresh, so the excess is permanent.
+- Do instead: Enforce the cap at every settle point — each dispatch, each pending-release, each close including retired entries — with the current operation's key protected. Test the failure-settle shape explicitly: N concurrent distinct operations that all fail must leave the pool at cap.
+- Why: A bound that only some paths enforce is a bound on the paths you remembered; failure paths are where entries accumulate unobserved.
+
+## [iw-183] Status fields from two message phases must not be merged per-field
+
+- Trigger: A protocol carries status in both initial headers and trailers (or head and tail), and the reader falls back per-field from one source to the other.
+- Pattern: A benign status sent early pairs with a later error or message from the other phase, masking a reset/failure as clean completion, or attributing one phase's message to the other's status.
+- Do instead: Take the verdict from exactly one source per phase: validate the early source only for the early-termination shape, and the final source alone for stream completion. Pin with a peer that sends a benign early status then resets.
+- Why: Per-field fallback fabricates a status message no peer ever sent, and the fabricated combination is exactly the one that hides failures.
+
+## [iw-184] A silent fallback rewrite is worse than a refusal
+
+- Trigger: A request-target/path parser has a fallback branch claimed unreachable (default root, default host) when parsing fails.
+- Pattern: Malformed inputs (bad escapes, embedded tabs) reach the fallback and are silently rewritten to a different valid request instead of refused — a regression from any prior strict behaviour and a parser-differential surface.
+- Do instead: Make every parse failure a generic non-echoing refusal; grep the resolver for remaining default-value branches and justify each as intentional canonicalisation, not error recovery. Test the malformed shapes at unit and wire level asserting refusal and zero downstream dials.
+- Why: Rewriting a request the peer did not send serves the wrong resource under the right authority; refusing costs one error response.
