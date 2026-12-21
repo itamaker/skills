@@ -24,6 +24,9 @@ lessons:
   - id: cw-008
     added: 2026-12-18
     status: active
+  - id: cw-009
+    added: 2026-12-21
+    status: active
 ---
 
 # CI-worker lessons
@@ -86,3 +89,10 @@ work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The ship reaches packaging, fails on missing dev files, and the obvious install collides with the background restore holding the package-manager lock for many minutes; each retry without a lock timeout fails instantly.
 - Do instead: Probe the packaging prerequisites (pkg-config entries, tool presence) at round start, not at packaging time; when installing, pass a lock timeout so the install queues between restore transactions instead of failing, and expect mirror fetch failures to need one retry after an index refresh.
 - Why: The dependency gap is predictable after every replacement; discovering it at packaging serializes the whole release behind the slowest restore.
+
+## [cw-009] Wall-clock bound tests flake under shared load; triage before rerunning the full gate
+
+- Trigger: A full-suite gate fails only on tests asserting a wall-clock bound (linearity/bounded-time checks) on a shared, oversubscribed host.
+- Pattern: Rerunning the whole gate blindly either passes by luck (teaching nothing) or fails again on a different timing test, while the real question — did this change regress the bounded code — goes unanswered.
+- Do instead: Check whether the failing code was touched this round, run the exact tests standalone, and if needed run them at the previous release to compare; only then rerun the full gate once for a clean record, keeping every run's log.
+- Why: Untouched code plus standalone passes plus a prior-release comparison is evidence of load flake; a bare rerun is just a coin flip with a log.

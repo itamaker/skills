@@ -558,6 +558,12 @@ lessons:
   - id: iw-186
     added: 2026-12-21
     status: active
+  - id: iw-187
+    added: 2026-12-21
+    status: active
+  - id: iw-188
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1867,3 +1873,17 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Canonical form uses an internal/raw spelling (bare separator, unescaped zone) that is invalid in the wire grammar, so forwarding rewrites a correct input into a malformed one and downstream parsers diverge.
 - Do instead: Emit the canonical value in the strictest consumer's spelling (percent-encoded separators where the grammar requires), audit every caller feeding the shared helper for double-encoding, and pin the canonical expectation on every surface that emits it.
 - Why: Canonicalisation is a rewrite; a rewrite into invalid syntax is a new bug wearing a normalisation label.
+
+## [iw-187] Build generation-keyed caches outside the lock; serve lagging callers the newer build
+
+- Trigger: A generation-keyed cache compiles/builds its value on first fetch while holding the cache lock, so one slow build serializes every caller and a configuration switch queues behind it.
+- Pattern: Moving the build outside the lock naively lets a stale generation finish late and overwrite a newer stored value, lets each concurrent miss rebuild, and lets a caller that captured the old generation rebuild stale state after the switch.
+- Do instead: Singleflight per generation with an identity-checked flight pointer; publish only if the capture bracket still holds and the stored generation is older; a caller whose generation is behind a stored or in-flight newer build is served that newer build instead of rebuilding; a panicking leader clears its marker and closes the flight so exactly one waiter retries.
+- Why: Builds bounded by generations, not arrivals, keep the lock-free path from becoming a rebuild storm or a stale-overwrite channel.
+
+## [iw-188] Ambiguous alias spellings: refuse at entry, read as the value in matching, one shared fold
+
+- Trigger: A peer-supplied name has alias spellings that some downstream parsers read as a different value than the literal text (numeric address aliases, compatibility-folded forms).
+- Pattern: Accepting the alias at entry lets matching see a name while dialing/forwarding reaches the aliased value, bypassing value-based rules; refusing everywhere breaks surfaces that legitimately receive the alias from a trusted descriptor.
+- Do instead: Refuse alias spellings by name at untrusted entry surfaces (without echoing the spelling), read them as their canonical value in the matcher for trusted arrivals, and share one exact fold/classification function between the refusal check and the matcher so exotic spellings cannot classify differently in the two places.
+- Why: Two classifications of the same spelling will drift; the gap between them is exactly where the bypass lives.
