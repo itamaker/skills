@@ -68,6 +68,45 @@ def locate(span, rows):
     return box.quad, {color for _, color in selected}
 
 
+def check_alignment(doc, plan, digest):
+    """Check final span positions and report horizontal corrections in points."""
+    if plan["sha256"] != digest or not plan["pairs"]:
+        raise ValueError("Use a nonempty alignment plan for the indexed PDF")
+    anchors = {"left": lambda r: r.x0, "center": lambda r: (r.x0 + r.x1) / 2,
+               "right": lambda r: r.x1}
+    problems = []
+    page_number = None
+    for pair in plan["pairs"]:
+        number = pair["page"]
+        if not 1 <= number <= len(doc):
+            raise ValueError(f"Invalid page: {number}")
+        if number != page_number:
+            rows = extract(doc[number - 1])
+            page_number = number
+        anchor = anchors[pair.get("align", "left")]
+        source = locate(pair["source"], rows)[0].rect
+        target = locate(pair["translation"], rows)[0].rect
+        shift = anchor(source) - anchor(target)
+        issues = []
+        if abs(shift) > 1:
+            issues.append("horizontal offset")
+        if target.y0 < source.y1 - 1:
+            issues.append("check overlap or vertical order")
+        if "next" in pair and target.y1 > locate(pair["next"], rows)[0].rect.y0 + 1:
+            issues.append("check next line")
+        if "bounds" in pair:
+            left, right = pair["bounds"]
+            if target.x0 < left - 1 or target.x1 > right + 1:
+                issues.append("outside text region")
+        if issues:
+            problems.append(dict(page=number, source=pair["source"]["line"],
+                                 translation=pair["translation"]["line"],
+                                 shift_x=round(shift, 3), issues=issues))
+    print(json.dumps(dict(pairs=len(plan["pairs"]), problems=problems)))
+    if problems:
+        raise SystemExit(1)
+
+
 def apply(doc, plan, digest, output):
     if plan["sha256"] != digest or not plan["marks"]:
         raise ValueError("Use a nonempty plan for the indexed PDF")
@@ -141,18 +180,22 @@ def main():
     parser.add_argument("source", type=Path, nargs="?")
     parser.add_argument("--check-deps", action="store_true",
                         help="Check Python and PyMuPDF without reading a PDF")
+    parser.add_argument("--check-alignment", type=Path, metavar="PAIRS",
+                        help="Check source and translation positions in a draft PDF")
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     global pdf
     if args.check_deps:
-        if args.source or args.plan or args.output:
+        if args.source or args.plan or args.output or args.check_alignment:
             parser.error("Use --check-deps on its own")
         pdf = load_pdf()
         print(f"Python {sys.version.split()[0]}, PyMuPDF {pdf.VersionBind} ({sys.executable})")
         return
     if not args.source:
         parser.error("Provide a source PDF or use --check-deps")
+    if args.check_alignment and (args.plan or args.output):
+        parser.error("Run --check-alignment separately from annotation")
     if bool(args.plan) != bool(args.output):
         parser.error("Supply --plan and --output together")
     pdf = load_pdf()
@@ -161,7 +204,9 @@ def main():
     with pdf.open(stream=source, filetype="pdf") as doc:
         if doc.needs_pass or not doc.permissions & pdf.PDF_PERM_ANNOTATE:
             parser.error("An accessible PDF with annotation permission is required")
-        if args.plan:
+        if args.check_alignment:
+            check_alignment(doc, json.loads(args.check_alignment.read_text(encoding="utf-8")), digest)
+        elif args.plan:
             apply(doc, json.loads(args.plan.read_text(encoding="utf-8")), digest, args.output)
         else:
             index(doc, digest)

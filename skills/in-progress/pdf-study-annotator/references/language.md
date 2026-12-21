@@ -10,7 +10,7 @@ Record the original, revision, location and reason. Update the translation and a
 
 ## Align subtitles and vocabulary
 
-Rejoin sentences split by physical line or page breaks before translating. Preserve true hyphens, names, numbers, modality, and negation. Translate by meaning unit, then place each translation immediately below its source. Use a readable secondary color when requested. Check for repeated output, omissions and abrupt endings. Use a font covering the target script and a shaping engine for complex scripts.
+Rejoin sentences split by physical line or page breaks before translating. Preserve true hyphens, names, numbers, modality, and negation. Translate by meaning unit. Map the translated clauses back to the corresponding visible source lines and place them directly underneath. When two sentences start at different positions on the same line, use each sentence’s own start if both translations fit. Preserve natural word order. Avoid proportional character splits that put a translation under unrelated words. Follow [the positioning rules](layout.md#align-inline-translations). Use a readable secondary color when requested. Check for repeated output, omissions and abrupt endings. Use a font covering the target script and a shaping engine for complex scripts.
 
 Choose topic-specific vocabulary, collocations and useful multiword terms. Match meaning in the same sentence, allowing word order changes. Pair the exact source and target expressions with a shared translucent highlight. Check ambiguous fragments in context. A substring inside an unrelated word is a false match. Skip a translation pair when the idea is only implied. Monolingual notes can explain a term without adding a translation layer.
 

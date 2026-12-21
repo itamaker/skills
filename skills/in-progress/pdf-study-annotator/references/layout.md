@@ -10,6 +10,24 @@ If fixed geometry leaves no readable gap, use unobtrusive notes or a companion p
 
 For an explicit size change, use the requested standard or custom dimensions. Convert millimeters to PDF points with mm × 72 / 25.4 and inches with in × 72. Preserve orientation unless the user requests a change. Check every page against its target within 0.5 pt. Reserve printer-safe margins and inspect actual text and image extents.
 
+## Align inline translations
+
+Use the original page as the coordinate reference. After an approved resize or reflow, use the corresponding source text in its final position. Keep both languages in the same local coordinate system. Apply crop, rotation and scaling transforms consistently.
+
+Measure the visible source span, ignoring leading and trailing whitespace. Shape the translation with its final font and size before measuring its width W. Given source edges L and R, position each translated line as follows.
+
+| Source | Translation start |
+| --- | --- |
+| Left-aligned or justified text | L, including any first-line indent |
+| Centered heading | (L + R - W) / 2 |
+| Right-aligned text | R - W |
+| Bullet, numbered item or hanging indent | Start of the item text after the marker |
+| Table cell, caption or side column | Apply the same alignment inside that local region |
+
+If the renderer adds padding, compensate for it. Keep wrapped continuations within the same text region. Match the corresponding continuation indent when it differs from the first line. If the translation exceeds the available width, wrap at a meaningful boundary and reserve vertical space. Avoid sliding it into a neighboring cell or stretching it to fill the source width.
+
+Reopen the draft and compare each pair's visible left edge, center or right edge. Aim for a difference within 1 PDF point. For selectable horizontal text, use [the alignment check](helper.md#check-translation-alignment). Apply reported offsets to the layout, regenerate the draft and verify again. Inspect complex scripts, OCR, rotated text, and lines with multiple source segments visually. Confirm each translation sits below the right source and above the next source in the same region.
+
 ## Physical printing
 
 Prepare a print-ready file when requested. Send a physical job only on an explicit print request. Resolve the intended printer and file, inspect supported media, color, duplex and quality, and use requested settings. Keep printer media selection separate from PDF dimensions. If matching paper is unavailable, ask which available stock and scaling to use before submitting. Apply print-only scaling at the printer without rewriting the PDF. With CUPS, inspect with `lpstat -t` and `lpoptions -p PRINTER -l`. Use supported options with `lp` and retain the job ID.

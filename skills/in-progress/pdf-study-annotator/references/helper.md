@@ -73,3 +73,31 @@ Example for a line reading "Libraries not only lend books but also provide works
 Each mark shares one page, color and note. Each inner group becomes one editable annotation. Put a translation in a second group to pair it with its source. Use separate spans for wrapped terms and discontinuous patterns. For a repeated literal on a line, specify `"occurrence": 2` for its second non-overlapping match. Spelling, whitespace and punctuation must match the index exactly. Check boundaries yourself, especially for short strings. For marks across pages, use separate entries with the same note and color.
 
 Use fresh output paths. Rebuild from the same clean draft when revising a plan. The script retains existing annotations and rejects duplicate spans of the same kind within the plan. It checks text, page dimensions and new annotation metadata on reopening. Review visual placement and semantic accuracy separately. OCR, translation, proofreading, reflow, and physical printing are agent workflows outside this helper.
+
+## Check translation alignment
+
+Index the bilingual draft. Use its digest and line numbers to build a UTF-8 JSON file like this one. Supply exact text spans, excluding outer whitespace and list markers.
+
+```json
+{
+  "sha256": "REPLACE_WITH_INDEX_DIGEST",
+  "pairs": [
+    {
+      "page": 1,
+      "align": "left",
+      "source": {"line": 1, "text": "Learning objectives"},
+      "translation": {"line": 2, "text": "Learning goals"},
+      "next": {"line": 3, "text": "Practice"},
+      "bounds": [72, 280]
+    }
+  ]
+}
+```
+
+Replace the sample labels with the actual source and target text. Include one pair per translated line. Choose `left` (default), `center`, or `right`. If needed, provide the next source span in the same column and the column's left and right limits in PDF points. Line numbers refer to the index, even if the extraction order differs from visual order.
+
+```sh
+python3 scripts/annotate.py draft.pdf --check-alignment pairs.json
+```
+
+The read-only check exits with status 1 for flagged pairs. A positive `shift_x` means move the translation right, a negative value means move it left. Use this correction only for horizontal offsets. Font boxes can overstate ink overlap, so inspect flagged vertical spacing on a rendered page. The check covers only the supplied pairs and cannot establish semantic correspondence.

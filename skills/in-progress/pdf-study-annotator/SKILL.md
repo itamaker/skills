@@ -20,7 +20,7 @@ Offer the original as the first and default option. Preserve each page individua
 Use the user's latest instructions and carry forward compatible choices from earlier revisions. Apply only the requested modes. For an open-ended request to annotate a PDF for study, start with key concepts in the original language.
 
 - **Concepts.** Identify the learning goal of each section. Highlight the smallest useful term or claim. Attach a concise definition, distinction, or retrieval question grounded in that passage. In a statistics chapter, for example, distinguish a parameter from its estimator. In a history chapter, link a cause to its consequence. Keep units, negation, and qualifying conditions intact.
-- **Language study.** Read [Language study](references/language.md) for bilingual text, proofreading, vocabulary, and writing patterns. Select the source and target languages from the request. English is one possible source language.
+- **Language study.** Read [Language study](references/language.md) for bilingual text, proofreading, vocabulary, and writing patterns. Select the source and target languages from the request. For inline translations, place each translation directly beneath its source at the same horizontal anchor. Follow the source indentation, alignment and column. Verify the pairs using [Layout and printing](references/layout.md).
 - **Layout and printing.** Read [Layout and printing](references/layout.md) before inserting text, changing paper size, handling scans or sending a job to a printer.
 
 ## Build and check the copy
