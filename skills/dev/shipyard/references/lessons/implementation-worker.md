@@ -573,6 +573,18 @@ lessons:
   - id: iw-191
     added: 2026-12-21
     status: active
+  - id: iw-192
+    added: 2026-12-21
+    status: active
+  - id: iw-193
+    added: 2026-12-21
+    status: active
+  - id: iw-194
+    added: 2026-12-21
+    status: active
+  - id: iw-195
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1917,3 +1929,31 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Per-stage handshake caps look complete while the post-handshake read loop skips plaintext records with no counter and no payload validation, so an on-path injector who cannot break the AEAD can still starve the connection forever under the read lock.
 - Do instead: Cap tolerated plaintext records over the connection lifetime (not per read), validate their payload exactly, and test the flood at the Read level with the peer holding the connection open.
 - Why: Anything unauthenticated that the read loop consumes unboundedly is a starvation channel, however harmless each record looks.
+
+## [iw-192] A prefilter for a security scrub must match the scanner's normalization, squeezed stream included
+
+- Trigger: A fast-path prefilter (fragment automaton, substring check) gates an expensive security scrub/redaction pass.
+- Pattern: The scanner joins segments, folds case/width, and decodes escapes, so separator-squeezed spellings (every letter split), alternate joiners, and encoded heads contain no contiguous fragment yet still mask — the prefilter skips the scrub and the secret leaks verbatim.
+- Do instead: Feed a second automaton only the alphanumeric stream (squeezed form) with the alphanumeric fragments of the table, force the full scan on any byte normalization could decode, and generate trigger tests from the scanner tables in squeezed/spaced/encoded spellings, not only canonical ones. False positives cost a scan; false negatives cost a leak.
+- Why: A prefilter is a second implementation of the scanner's trigger logic; every normalization the scanner does and the prefilter doesn't is a bypass.
+
+## [iw-193] Bounded echo of untrusted text: trigger-fallback, not shape enumeration
+
+- Trigger: Truncating untrusted text for display by scrubbing only a bounded prefix (plus synthetic tail) to avoid scrubbing megabytes.
+- Pattern: Constructs whose deciding tail sits past the cut (userinfo host, query cut, space-form value) mask in the full scrub but print their head from the bounded prefix; each enumerated straddle shape leaves the next cross-delimiter or synthetic-tail-suppression shape open.
+- Do instead: Fall back to the full scrub whenever the bounded prefix carries any trigger of any scrub pass; take the fast path only for trigger-free prefixes, and audit every pass for an introducer that must appear in the prefix before its span can intersect the kept window. Oracle-test bounded vs full-scrub-then-truncate.
+- Why: Soundness by construction beats a list of shapes; the plain-text case that motivated the bound stays fast.
+
+## [iw-194] Pair decisions with same-generation entries; rank session opens by generation and sequence
+
+- Trigger: A request path reads configuration state, decides a route/policy, then resolves the named entry, while configuration can switch concurrently; sessions are cached by policy name.
+- Pattern: Decision from the new configuration pairs with the same-named entry from the old one (dialing the superseded server under the new rule), and a name-keyed session resurrects old parameters after a switch; a slow old-parameter open completing late evicts the current session.
+- Do instead: Capture one generation as a unit (version-bracketed snapshot with atomic fallback) and decide+resolve from it; key sessions by name plus a parameter fingerprint (never raw credentials); rank opens by (generation, monotonic sequence) so a superseded open discards itself instead of evicting.
+- Why: Names are reused across generations; identity must include the generation and the parameters, not the label.
+
+## [iw-195] Sample peer-triggerable logs, never once-only or security-identity logs
+
+- Trigger: Warning logs an attacker or misbehaving peer can trigger per connection/request/datagram flood the log ring and evict real signal.
+- Pattern: Blanket sampling also suppresses warnings that are already once-only upstream (distinct identities permanently lost) and security logs whose per-address identity is the signal; config-controlled text as a sample-site key lets many names occupy the bounded site table and force fixed sites into a shared overflow bucket.
+- Do instead: Per-site burst-then-summary sampling with fixed site identifiers only; keep once-only-deduped and threshold-bounded security logs unsampled; scrub credential echo on migrated lines; pin flood accounting exactly (burst + summaries + pending = total).
+- Why: Sampling trades identity for volume; only spend it where volume is attacker-controlled and identity is already in the first lines.

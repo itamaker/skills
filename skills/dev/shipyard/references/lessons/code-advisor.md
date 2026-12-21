@@ -153,6 +153,9 @@ lessons:
   - id: ca-051
     added: 2026-12-21
     status: active
+  - id: ca-052
+    added: 2026-12-21
+    status: active
 ---
 
 # Code-advisor lessons
@@ -517,3 +520,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Stripping userinfo first lets an '@' inside the suffix win, so the suffix credential becomes the displayed host — and if the classifier shares the order, suffix content decides matching. Encoded, semicolon, and fullwidth delimiters, delimiters inside the userinfo itself, recursion after the delimiter, and fullwidth colons each reopen the echo.
 - Do instead: Require structural-delimiter cut before userinfo strip in both classifier and display, probe '@' before/after every delimiter class (encoded and fullwidth included), delimiter-in-userinfo password shapes, and terminal/recursive results; validate the recursion result and recurse after the first '@', never the last.
 - Why: Order of cuts is the security property; each fix that only handles the probed shape leaves the next delimiter class open.
+
+## [ca-052] Probe bounded-prefix scrubs against the full-scrub oracle, deciding tail past the cut
+
+- Trigger: A lane bounds display/lint scrubbing to a prefix for performance, with straddle checks for constructs crossing the cut.
+- Pattern: Each review round closes the probed shapes and the next construct class leaks — encoded heads, skeleton-delimiter interleaving, cross-delimiter scanners, synthetic-tail suppression, scheme-colon spans with no trigger byte — because the check enumerates shapes instead of proving the prefix trigger-free.
+- Do instead: Oracle-probe bounded vs full-scrub-then-truncate with heads in the kept window and deciding tails past the cut across encoding, delimiter, and filler classes; require a construction argument (any trigger in prefix falls back) rather than accepting shape lists.
+- Why: The deciding context is unbounded; only a trigger argument bounds it.
