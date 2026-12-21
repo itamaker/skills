@@ -585,6 +585,21 @@ lessons:
   - id: iw-195
     added: 2026-12-21
     status: active
+  - id: iw-196
+    added: 2026-12-21
+    status: active
+  - id: iw-197
+    added: 2026-12-21
+    status: active
+  - id: iw-198
+    added: 2026-12-21
+    status: active
+  - id: iw-199
+    added: 2026-12-21
+    status: active
+  - id: iw-200
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1957,3 +1972,38 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Blanket sampling also suppresses warnings that are already once-only upstream (distinct identities permanently lost) and security logs whose per-address identity is the signal; config-controlled text as a sample-site key lets many names occupy the bounded site table and force fixed sites into a shared overflow bucket.
 - Do instead: Per-site burst-then-summary sampling with fixed site identifiers only; keep once-only-deduped and threshold-bounded security logs unsampled; scrub credential echo on migrated lines; pin flood accounting exactly (burst + summaries + pending = total).
 - Why: Sampling trades identity for volume; only spend it where volume is attacker-controlled and identity is already in the first lines.
+
+## [iw-196] Fingerprint config entries in exact token order; floor exemptions past credential slots
+
+- Trigger: Deciding whether same-named config entries across reloads are materially identical (state carry-over, cache identity) by hashing their parsed form.
+- Pattern: Extracting key=value tokens into a sorted options map before hashing erases token position, but readers consume credentials positionally, so entries with a credential and an option swapped collide and state carries onto a different credential. A trailing display-metadata exemption has the same hole when the exempt run starts inside a credential slot.
+- Do instead: Hash tokens in exact order with domain-separated parts; grant metadata exemptions only past the last positional slot any reader consumes, and regression-test the swapped-token pairs at both fingerprint and behaviour level.
+- Why: Identity must match what readers actually consume; any normalisation the readers don't perform is a collision.
+
+## [iw-197] Shared registries need generation rank plus tombstones on every mutator
+
+- Trigger: A registry keyed by name holds live objects (nodes, sessions, pools) created from configuration that can be reloaded, replaced, or removed.
+- Pattern: Ranking only the dial/create path leaves listen, drop, and status paths unranked: a stale actor executing after a reload closes the current object and resurrects the superseded credential, and a removed entry with no successor stays alive indefinitely because nothing records that it was dropped.
+- Do instead: Thread the deciding generation into every mutator, fail closed when a stale rank meets a newer object, and tombstone removals at the dropping generation (bounded, lowest-generation eviction) so removed entries cannot be re-created by stale work.
+- Why: Replacement ordering is only as strong as the least-ranked path that can mutate the registry.
+
+## [iw-198] Refusal replies need a lingering close, not just a single write
+
+- Trigger: A server writes a refusal/error reply then closes, while the client may have pipelined bytes the server never read.
+- Pattern: Closing a socket with unread received bytes makes the kernel send RST instead of FIN, which can discard the reply in the client's receive buffer; making the reply a single write does not fix the close.
+- Do instead: Write once under a deadline, half-close so FIN queues behind the reply, then drain pipelined bytes under byte and time bounds before the final close; guard deadline-setter errors with a timer-close so wrapped conns cannot pin the handler.
+- Why: The reply's deliverability is decided by close ordering, not write atomicity.
+
+## [iw-199] Enumerate fold classes exhaustively when matching sensitive keys
+
+- Trigger: Redaction or allowlist matching of key names that an attacker/config author can spell with Unicode variants.
+- Pattern: Case-insensitive matching misses simple-fold variants (long s, Kelvin sign) that fold to ASCII letters, so a fold-spelled credential key passes every pass unredacted; guessing which variants exist leaves the next one open.
+- Do instead: Enumerate the fold table exhaustively (every rune whose fold cycle contains a target character) to prove the variant set complete, fold in the normalized view every pass shares, and pin negative cases that must stay visible.
+- Why: A matching rule is only as complete as its character-class proof; enumeration turns a guess into a fact.
+
+## [iw-200] Hash unbounded identities into fixed buckets for bounded sampler tables
+
+- Trigger: Per-identity rate limiting/sampling where identities are config-controlled names and the sampler table is bounded.
+- Pattern: Keying the table by identity lets many names exhaust it and push fixed, important sites into a shared overflow bucket; retaining identities also leaks config text into diagnostics.
+- Do instead: Hash identity into a fixed number of buckets sized so buckets plus fixed sites stay well under the table cap; never retain or log the identity; document that colliding identities share an allowance.
+- Why: The bound must hold against the number of identities, not just the volume per identity.
