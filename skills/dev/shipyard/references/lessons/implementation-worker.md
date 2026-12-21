@@ -516,6 +516,15 @@ lessons:
   - id: iw-172
     added: 2026-12-21
     status: active
+  - id: iw-173
+    added: 2026-12-21
+    status: active
+  - id: iw-174
+    added: 2026-12-21
+    status: active
+  - id: iw-175
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1727,3 +1736,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Each retained substring pins the entire backing array, so the real retained memory is the input size (tens of MiB) regardless of the entry/name caps; the arithmetic in the bounds comment describes slots, not what is actually held.
 - Do instead: Copy stored fields at the retention point (string([]byte) or strings.Clone) so retained memory matches the charged arithmetic, and pin with a test that retained strings lie outside the input backing array. State worst-case retained and parse-peak figures separately, labelled as mutually exclusive maxima when they are.
 - Why: A bound computed on logical sizes is fiction while substrings pin physical buffers.
+
+## [iw-173] Exempt completing operations from eviction, after duplicate checks
+
+- Trigger: A fragment/partial-state reassembler gains an aggregate byte or count cap enforced by evicting other in-flight sets when a new fragment arrives.
+- Pattern: The fragment that completes a set can itself trigger eviction of unrelated sets (or its own) even though completion immediately frees the whole set; likewise a fragment class that carries no payload/address yet can destroy an existing set via per-set caps meant for retained data.
+- Do instead: Run duplicate/inconsistency checks first, then exempt genuinely-completing arrivals from eviction (the transient over-budget state exists only under the lock and is bounded by the per-set cap), and exempt no-payload arrivals from per-set data caps while still charging/counting the empty set so it expires. Pin completing-at-full-budget and no-payload-against-existing-set tests.
+- Why: Eviction exists to bound retained state; an arrival that frees state, or retains none, should never destroy other state.
+
+## [iw-174] Amortize steady-state trim with a watermark below the cap
+
+- Trigger: A byte-budgeted store trims back to exactly the cap on every write once full, and trimming requires sorting or scanning all entries.
+- Pattern: At steady state every write pays the full sort/scan to evict one entry, turning a memory bound into a per-write CPU tax proportional to store size.
+- Do instead: When over cap, trim down to a watermark below the cap (e.g. seven-eighths) in one batch, so the sort cost amortizes over the writes that refill the gap. Keep the protected/in-flight entry rules identical, and pin exact charged totals after batch eviction.
+- Why: Bounds should cost O(1) amortized at steady state, not O(n log n) per write.
+
+## [iw-175] Route every removal through one charge-releasing helper
+
+- Trigger: A store gains aggregate charged-byte accounting with many removal paths: completion, expiry, eviction, error, replacement, per-entry-cap drop.
+- Pattern: One path deletes from the map directly without releasing its charge (or releases twice), so the charged total drifts from reality and the cap either leaks headroom forever or admits unbounded growth; grep-level review misses it among many delete sites.
+- Do instead: Funnel all removals through a single helper that deletes and releases exactly once, charge each component at exactly one point (e.g. address only on the fragment that first carries it), and audit with a grep that no other delete on the map exists. Pin charge-unchanged tests for duplicate/inconsistent arrivals and exact totals after each removal path.
+- Why: Accounting invariants survive only when there is one place that can break them.
