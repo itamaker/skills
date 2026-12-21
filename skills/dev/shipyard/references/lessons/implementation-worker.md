@@ -564,6 +564,15 @@ lessons:
   - id: iw-188
     added: 2026-12-21
     status: active
+  - id: iw-189
+    added: 2026-12-21
+    status: active
+  - id: iw-190
+    added: 2026-12-21
+    status: active
+  - id: iw-191
+    added: 2026-12-21
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -1887,3 +1896,24 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Accepting the alias at entry lets matching see a name while dialing/forwarding reaches the aliased value, bypassing value-based rules; refusing everywhere breaks surfaces that legitimately receive the alias from a trusted descriptor.
 - Do instead: Refuse alias spellings by name at untrusted entry surfaces (without echoing the spelling), read them as their canonical value in the matcher for trusted arrivals, and share one exact fold/classification function between the refusal check and the matcher so exotic spellings cannot classify differently in the two places.
 - Why: Two classifications of the same spelling will drift; the gap between them is exactly where the bypass lives.
+
+## [iw-189] Edit the raw source, never the expanded view
+
+- Trigger: A document/config is loaded through expansion (includes, applied overlays/modules, template rendering) and an edit operation rebuilds the file from the in-memory expanded text.
+- Pattern: The first unrelated edit silently bakes expanded content into the file, destroys the directives, persists remote content to disk, and makes later source edits stop applying; export of the expanded view leaks the same way.
+- Do instead: Edit against the raw on-disk text, refuse by name sections/keys that exist only via expansion, reload through expansion with overlays re-applied in memory only, and refuse export when only expanded text is available.
+- Why: The expanded view is a derived artifact; writing it back destroys the source of truth it was derived from.
+
+## [iw-190] Derived-text reloads must preserve the provenance marker
+
+- Trigger: Merged/derived state is detected by comparing a recorded provenance hash against the live text, and several paths reload by reparsing the live text (reload endpoints, toggle persist, overlay apply/revert).
+- Pattern: Each reparse reload resets the recorded hash to the live text's hash, erasing the derived marker; detection then reads derived text as original and edit/export guards open. Resolver loads that never record the raw hash have the same hole from the start.
+- Do instead: Capture-and-restore the provenance hash around every derived-text load, record the raw/formula hash at every resolver load, and grep every load call site to prove each either preserves or records correctly.
+- Why: A detection marker that routine operations reset is not a guard; it is a false sense of one.
+
+## [iw-191] Unauthenticated plaintext records inside an encrypted stream need a lifetime cap
+
+- Trigger: A record layer tolerates stray plaintext records (compatibility/change-cipher-spec style) inside an otherwise authenticated encrypted stream, skipping them in the read loop.
+- Pattern: Per-stage handshake caps look complete while the post-handshake read loop skips plaintext records with no counter and no payload validation, so an on-path injector who cannot break the AEAD can still starve the connection forever under the read lock.
+- Do instead: Cap tolerated plaintext records over the connection lifetime (not per read), validate their payload exactly, and test the flood at the Read level with the peer holding the connection open.
+- Why: Anything unauthenticated that the read loop consumes unboundedly is a starvation channel, however harmless each record looks.

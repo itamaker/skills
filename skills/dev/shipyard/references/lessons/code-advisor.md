@@ -150,6 +150,9 @@ lessons:
   - id: ca-050
     added: 2026-12-21
     status: active
+  - id: ca-051
+    added: 2026-12-21
+    status: active
 ---
 
 # Code-advisor lessons
@@ -507,3 +510,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Each lane is correct alone; a naive textual merge keeps the unified wrapper with the first context's hardcoded parameter, silently breaking valid inputs in the second context.
 - Do instead: In review, name the merge resolution explicitly: parameterise the context value through the shared grammar at every return site, and require tests pinning both contexts' defaults after the merge.
 - Why: Merge conflicts are visible; semantic parameter loss is not — it passes the first context's tests while breaking the second.
+
+## [ca-051] Probe delimiter order: structural suffix before userinfo strip
+
+- Trigger: A display/matching helper strips userinfo at the last '@' and cuts path/query/fragment suffixes, in some order, to avoid echoing credentials.
+- Pattern: Stripping userinfo first lets an '@' inside the suffix win, so the suffix credential becomes the displayed host — and if the classifier shares the order, suffix content decides matching. Encoded, semicolon, and fullwidth delimiters, delimiters inside the userinfo itself, recursion after the delimiter, and fullwidth colons each reopen the echo.
+- Do instead: Require structural-delimiter cut before userinfo strip in both classifier and display, probe '@' before/after every delimiter class (encoded and fullwidth included), delimiter-in-userinfo password shapes, and terminal/recursive results; validate the recursion result and recurse after the first '@', never the last.
+- Why: Order of cuts is the security property; each fix that only handles the probed shape leaves the next delimiter class open.
