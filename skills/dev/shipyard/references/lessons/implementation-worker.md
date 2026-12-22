@@ -108,6 +108,12 @@ lessons:
   - id: iw-209
     added: 2026-12-22
     status: active
+  - id: iw-210
+    added: 2026-12-22
+    status: active
+  - id: iw-211
+    added: 2026-12-22
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -382,3 +388,17 @@ Detail files (open with muse.read):
 - Pattern: Duplicate definitions resolve last-wins or cross-kind shadowing, so a fragment redefining the operator's name hijacks every operator reference to it while names and UI look unchanged; nested extension declarations persist after the parent is disabled.
 - Do instead: At merge time, deny fragment definitions whose name collides with any pre-existing definition across kinds (reserved built-ins included), deny nested extension declarations outright, report every skip without echoing values, and re-judge recorded lines on same-body refresh so pre-existing plants are removed instead of short-circuiting past the guard.
 - Why: Whoever controls name resolution controls the operator's intent; key denylists protect settings, namespace denial protects references.
+
+## [iw-210] Widening a refusal predicate also widens every privilege keyed on it
+
+- Trigger: A guard predicate (blocked host, trusted origin, internal address) is widened to catch disguised spellings, while other call sites use the same predicate to grant an allowance ("original was already local, so disarm").
+- Pattern: The disguised spelling now both gets refused as a target and buys the operator-intent privilege as an origin, contradicting the fail-closed exemption design; even an empty/zero-width original can disarm downstream checks.
+- Do instead: Split the predicates: refusal side judges the widest folded form; privilege side requires the plain, canonical spelling an operator would deliberately write. Grep every caller of the widened predicate and classify refuse vs allow before merging; pin disguised-original cases at each allowance site.
+- Why: A predicate used in both directions is two policies sharing one name; strengthening one silently weakens the other.
+
+## [iw-211] A store-only deadline is defeated by the concurrent writer already in flight
+
+- Trigger: Adding a write deadline to a session whose underlying connection wrapper only stores the deadline and applies it when a new write starts, while another goroutine (heartbeat, pong, pump) can already be blocked in a raw write holding the write mutex.
+- Pattern: The new writer arms the stored deadline, then blocks acquiring the mutex past any bound; the in-flight writer keeps the zero deadline it started with. Fake-connection tests pass because they model the session, not the wrapper's store-only semantics.
+- Do instead: Propagate deadline changes to the raw connection immediately (respecting close state under the same lock), audit every other user of the wrapper for stale-deadline effects, and regression-test with the real wrapper plus a genuinely in-flight competing writer.
+- Why: Deadlines only bound work they can interrupt; arming a value nobody reads until the blocked work finishes bounds nothing.
