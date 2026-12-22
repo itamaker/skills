@@ -99,8 +99,8 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 
 Core lessons, condensed. The rest keep their original wording and
 ids in the detail files below; open the one matching your lane's
-surface before starting. Ids iw-001 to iw-200 are allocated across
-this file and the detail files; the next new lesson is iw-201,
+surface before starting. Ids iw-001 to iw-202 are allocated across
+this file and the detail files; the next new lesson is iw-203,
 assigned by the coordinator, and ids are never reused.
 
 Detail files (open with muse.read):

@@ -170,3 +170,17 @@ the core file is [implementation-worker.md](../lessons/implementation-worker.md)
 - Pattern: Keying the table by identity lets many names exhaust it and push fixed, important sites into a shared overflow bucket; retaining identities also leaks config text into diagnostics.
 - Do instead: Hash identity into a fixed number of buckets sized so buckets plus fixed sites stay well under the table cap; never retain or log the identity; document that colliding identities share an allowance.
 - Why: The bound must hold against the number of identities, not just the volume per identity.
+
+## [iw-201] Scope shared scrub machinery by surface context, not by union of strengths
+
+- Trigger: One scrub/redaction core serves several surfaces with different text grammars (error envelopes, profile/config text, logs, display).
+- Pattern: Strengthening the shared core for the most adversarial surface silently changes the others: continuation rules written for auth parameter lists read a field-structured config list as a parameter list and mask public values, section headers, and group lines; the regression surfaces only when the merged tree runs the other surfaces' suites.
+- Do instead: Parameterize the shared machinery by context (plain pair vs auth-parameter vs header), keep each surface's keep-cases pinned in tests on every surface, and run all consuming surfaces' suites on the merged tree before shipping, not only the lane's own.
+- Why: Sharing code shares blast radius; the union of every surface's strongest rule is over-redaction somewhere and a leak somewhere else.
+
+## [iw-202] Set the advisor probe-round stop criterion before the rounds start
+
+- Trigger: Adversarial review of a pattern-matching surface (scrubber, parser, validator) where each fix round invites probes with more exotic separators/spellings.
+- Pattern: Rounds continue past the knee: early rounds close realistic shapes from real producers, later rounds chase punctuation runs no producer emits, growing the implementation several-fold and its regression surface with it, while the round itself becomes the schedule risk.
+- Do instead: Agree the stop rule up front: findings must name a realistic producer of the shape, or they are documented as residuals; when a round adds no new surface, the coordinator decides merge-or-drop on the core fix's value, not on probe completeness.
+- Why: Probe completeness is unbounded; producer realism is the bound that keeps review proportional to risk.
