@@ -72,3 +72,10 @@ the core file is [implementation-worker.md](../lessons/implementation-worker.md)
 - Pattern: Closing a socket with unread received bytes makes the kernel send RST instead of FIN, which can discard the reply in the client's receive buffer; making the reply a single write does not fix the close.
 - Do instead: Write once under a deadline, half-close so FIN queues behind the reply, then drain pipelined bytes under byte and time bounds before the final close; guard deadline-setter errors with a timer-close so wrapped conns cannot pin the handler.
 - Why: The reply's deliverability is decided by close ordering, not write atomicity.
+
+## [iw-203] Judge SSRF targets by the connected IP, not the requested spelling
+
+- Trigger: Untrusted code (scripts, plugins, user-supplied URLs) can make outbound HTTP requests, and loopback/link-local/metadata targets must be refused.
+- Pattern: Validating the URL hostname spelling alone is an unbounded enumeration: inet_aton forms, mapped/compatible IPv6, trailing dots, zones, ideographic dots, and DNS rebinding each bypass a spelling list, and check-then-resolve leaves a TOCTOU window between the judged answer and the dialed address.
+- Do instead: Layer it — validate the request host and every redirect hop for early, named refusal, but make the boundary the dial itself: a dial control hook judges the concrete IP being connected, and strict resolver answers containing any blocked address fail whole. Then audit the seams where the spelling check is the only check (host-supplied dialers/transports) separately, and document deliberately-reachable ranges (private LAN) and residuals instead of claiming total closure.
+- Why: The connected IP is the one representation the attacker cannot respell; everything upstream is defense in depth.
