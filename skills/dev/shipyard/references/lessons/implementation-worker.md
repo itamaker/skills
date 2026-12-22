@@ -90,6 +90,12 @@ lessons:
   - id: iw-169
     added: 2026-12-21
     status: active
+  - id: iw-204
+    added: 2026-12-22
+    status: active
+  - id: iw-205
+    added: 2026-12-22
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -99,8 +105,8 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 
 Core lessons, condensed. The rest keep their original wording and
 ids in the detail files below; open the one matching your lane's
-surface before starting. Ids iw-001 to iw-203 are allocated across
-this file and the detail files; the next new lesson is iw-204,
+surface before starting. Ids iw-001 to iw-205 are allocated across
+this file and the detail files; the next new lesson is iw-206,
 assigned by the coordinator, and ids are never reused.
 
 Detail files (open with muse.read):
@@ -322,3 +328,17 @@ Detail files (open with muse.read):
 - Pattern: A refused begin still destroys the live session; fixing one validation leg leaves the sibling after teardown.
 - Do instead: Validate every refusal-causing input before ending the active session; pin active-session-unchanged per invalid class on both legs; bound sibling fields read from on-disk manifests, dropping over-cap enum values rather than truncating them into plausible ones.
 - Why: Refusal must be side-effect-free; teardown order is part of the error contract.
+
+## [iw-204] Per-item caps without an aggregate budget are not a bound
+
+- Trigger: Auditing or hardening anything recursive, nested, retried, or counted only on success (includes, nested rule sets, armed timers, expansion walks).
+- Pattern: Depth caps, per-file caps, and success-only counters each look bounded, but failures consume no budget, nesting multiplies fan-out, and entry count itself is uncapped — total work stays unbounded under a lock or per request.
+- Do instead: Budget the aggregate at the operation level: count attempts not just successes, dedupe identical targets per resolution, cap total evaluations/expansions per decision, cap armed entry count, and set one aggregate deadline shared across nesting and retries. Fail closed past the budget and name the cut in diagnostics/explain.
+- Why: The exploitable quantity is total work, not any single item; every cap that does not sum to a total is a shape the attacker multiplies.
+
+## [iw-205] Guard the destination transition, not only the destination
+
+- Trigger: A less-trusted party (module, plugin, script, rewrite rule) can change where a user-initiated request goes, while the user legitimately reaching local/private targets must keep working.
+- Pattern: Blocking local destinations outright breaks legitimate local use; checking only the final spelling misses names that resolve local, redirect forms the client follows, and metadata spellings — the steering party needs only one unjudged form.
+- Do instead: Refuse the transition: if the original target was outside the blocked set and the rewritten target enters it, refuse at every layer the destination materializes — spelling, resolved answers (whole-answer), and the connected IP at dial time — plus client-followed forms (redirect/refresh headers) judged with browser URL normalization, not the server parser's. Scope the dial layer to locally-dialed legs so proxied resolution is not judged.
+- Why: Trust attaches to who chose the destination; the same address is legitimate when the user chose it and an attack when a third party steered the request there.
