@@ -362,3 +362,17 @@ Detail files (open with muse.read):
 - Pattern: Lane-scoped and touched-package tests stay green; the full-suite gate then fails in unrelated packages whose stub fixtures used the now-refused shape, discovered only at ship time.
 - Do instead: Before shipping, run the full suite once on the merged tree; when a fixture breaks, adapt the fixture to the guard's intended exemption spelling at full assertion strength, never weaken the guard, and get the fixture-only fix reviewed like any lane.
 - Why: The guard's blast radius is every fixture that encoded the old permissive behaviour, not the packages the lane edited.
+
+## [iw-208] An env barrier the fetch path ignores is not a barrier
+
+- Trigger: Tests or CI keep reaching a real external fetch (dataset refresh, update check) despite dead-proxy or offline env discipline, and each attempt costs a human approval or a flaky run.
+- Pattern: The fetch transport deliberately ignores proxy env (direct dial, Proxy nil), so env-level isolation silently does nothing; meanwhile any test construction that leaves the refresher seam nil inherits the process-wide real fetcher, and one call-through test downloads the dataset every suite run.
+- Do instead: Stub the seam at every test construction that can invoke the op, and add a code-level kill switch checked at fetch time in the lowest fetch layer (named sentinel error, strict value, recorded as an error run, never silent success), baked into CI/package scripts. Prove it: run the full gate under normal egress env and show zero target hostnames plus the named refusal surfacing.
+- Why: Isolation must live where the network call is made; discipline in tickets and proxy env cannot stop a transport designed to bypass both.
+
+## [iw-209] Deny the namespace, not only the keys
+
+- Trigger: A merge/extension system already denies less-trusted fragments from setting operator keys, but fragments can still define named entities (policies, groups, sets) in shared sections.
+- Pattern: Duplicate definitions resolve last-wins or cross-kind shadowing, so a fragment redefining the operator's name hijacks every operator reference to it while names and UI look unchanged; nested extension declarations persist after the parent is disabled.
+- Do instead: At merge time, deny fragment definitions whose name collides with any pre-existing definition across kinds (reserved built-ins included), deny nested extension declarations outright, report every skip without echoing values, and re-judge recorded lines on same-body refresh so pre-existing plants are removed instead of short-circuiting past the guard.
+- Why: Whoever controls name resolution controls the operator's intent; key denylists protect settings, namespace denial protects references.
