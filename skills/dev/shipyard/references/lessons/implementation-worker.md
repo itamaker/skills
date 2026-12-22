@@ -120,6 +120,15 @@ lessons:
   - id: iw-213
     added: 2026-12-23
     status: active
+  - id: iw-214
+    added: 2026-12-23
+    status: active
+  - id: iw-215
+    added: 2026-12-23
+    status: active
+  - id: iw-216
+    added: 2026-12-23
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -422,3 +431,24 @@ Detail files (open with muse.read):
 - Pattern: The retained window is scrubbed in isolation, so a credential whose proving delimiter sits past the overlap is emitted in clear even though the uncapped scrubber masks it; crossing tests that only place the secret across the cap all pass.
 - Do instead: Pass the truncated tail into the scrub decision (scan only to the first proving delimiter or stop token and seed the lookahead ranks), or over-redact fragment tokens when truncating. Pin regressions with the proving delimiter past the overlap, plus a plain-text control that keeps its fast path.
 - Why: Redaction correctness is a property of the whole text; a cap that changes what the scrubber can see changes what it decides.
+
+## [iw-214] A cache key that omits the judging authority serves stale verdicts
+
+- Trigger: Caching fetched/validated content keyed by URL or name while the authority that judged it (resolver generation, caller identity, allow-local policy, operator) can change between stores and hits.
+- Pattern: Content admitted under a permissive context is later served to a stricter caller with no re-judging; a validator that only runs on the final hop cannot retroactively bind entries admitted earlier under different rules.
+- Do instead: Bind every cache entry to the full judging context, capture that binding atomically with the fetch and thread it through nested loads, and treat validators as final-authority checks only. Document any sibling cache left unbound as an accepted deferral, not an oversight.
+- Why: A cache hit is a verdict replay; if the key does not name who judged it, the replay silently inherits the weakest past judge.
+
+## [iw-215] Incremental delimiter search must remember the searched length
+
+- Trigger: A streaming decoder rescans the whole accumulated buffer for a delimiter on every chunk, making trickle input quadratic.
+- Pattern: Restarting the scan from the previous length misses a delimiter that starts in the tail bytes of the previous buffer; resetting state on cap/overflow paths is easy to forget, so a retained over-cap buffer gets rescanned from a stale offset and stops reporting overflow.
+- Do instead: Record the proven delimiter-free length on the not-found path, resume the next scan at previous-length minus (delimiter-length minus one), and reset the record on every terminal path (found, overflow, dropped input). Pin chunking-equivalence tests: byte-at-a-time output must equal whole-buffer output.
+- Why: The induction only holds if every exit path maintains the invariant; one missed reset turns a performance fix into a correctness bug.
+
+## [iw-216] Atomic file replace needs O_EXCL temp, exact chmod, and both fsyncs
+
+- Trigger: Several writers each hand-roll temp-file-plus-rename for user data files, with plain write-then-rename and no durability ordering.
+- Pattern: A predictable temp name written with truncation follows a planted symlink; create-mode permissions are widened by umask; without file fsync before rename and directory fsync after, a crash can leave a renamed but empty or missing file while the save reported success.
+- Do instead: Create the temp with O_CREATE|O_EXCL and a random name (retry on collision), chmod to the exact target mode before writing bytes, write fully, fsync, close with error checked, rename (or link for no-overwrite), then fsync the directory best-effort. Dedupe all writers through the one helper so the ordering cannot drift.
+- Why: Rename gives atomic visibility, not durability or symlink safety; those come from the create flags, the chmod timing, and the two fsyncs.
