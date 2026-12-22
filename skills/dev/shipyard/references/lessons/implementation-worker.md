@@ -96,6 +96,12 @@ lessons:
   - id: iw-205
     added: 2026-12-22
     status: active
+  - id: iw-206
+    added: 2026-12-22
+    status: active
+  - id: iw-207
+    added: 2026-12-22
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -105,8 +111,8 @@ before starting work. Protocol: [lessons.md](../lessons.md).
 
 Core lessons, condensed. The rest keep their original wording and
 ids in the detail files below; open the one matching your lane's
-surface before starting. Ids iw-001 to iw-205 are allocated across
-this file and the detail files; the next new lesson is iw-206,
+surface before starting. Ids iw-001 to iw-207 are allocated across
+this file and the detail files; the next new lesson is iw-208,
 assigned by the coordinator, and ids are never reused.
 
 Detail files (open with muse.read):
@@ -342,3 +348,17 @@ Detail files (open with muse.read):
 - Pattern: Blocking local destinations outright breaks legitimate local use; checking only the final spelling misses names that resolve local, redirect forms the client follows, and metadata spellings — the steering party needs only one unjudged form.
 - Do instead: Refuse the transition: if the original target was outside the blocked set and the rewritten target enters it, refuse at every layer the destination materializes — spelling, resolved answers (whole-answer), and the connected IP at dial time — plus client-followed forms (redirect/refresh headers) judged with browser URL normalization, not the server parser's. Scope the dial layer to locally-dialed legs so proxied resolution is not judged.
 - Why: Trust attaches to who chose the destination; the same address is legitimate when the user chose it and an attack when a third party steered the request there.
+
+## [iw-206] A default substituted before the guard is an exemption the guard never granted
+
+- Trigger: Hardening endpoint parsing where an empty or missing host field is defaulted (to localhost, a system resolver, a well-known port host) somewhere in the call chain.
+- Pattern: The guard correctly refuses the empty value, but a caller or transport leg rewrites empty to a trusted spelling before the guard runs, so the refusal is unreachable on that leg; sibling transports each have their own defaulting site, and fixing the one the review named leaves the identical bypass on the next.
+- Do instead: Judge the original value; refuse empty at every transport leg (one-shot and pooled paths separately), grep the whole surface for the substitution spelling, and pin zero-dial refusal per leg. Treat a review finding on one leg as a class and audit siblings before reporting fixed.
+- Why: Defaults are trust decisions; a default applied upstream of a guard silently converts an untrusted absence into a trusted presence.
+
+## [iw-207] A new guard breaks fixtures in packages the lane never touched
+
+- Trigger: Merging a lane that adds a refusal (rebinding, spelling, budget) whose fixtures in other packages relied on the previously-allowed shape.
+- Pattern: Lane-scoped and touched-package tests stay green; the full-suite gate then fails in unrelated packages whose stub fixtures used the now-refused shape, discovered only at ship time.
+- Do instead: Before shipping, run the full suite once on the merged tree; when a fixture breaks, adapt the fixture to the guard's intended exemption spelling at full assertion strength, never weaken the guard, and get the fixture-only fix reviewed like any lane.
+- Why: The guard's blast radius is every fixture that encoded the old permissive behaviour, not the packages the lane edited.
