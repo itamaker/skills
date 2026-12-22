@@ -114,6 +114,12 @@ lessons:
   - id: iw-211
     added: 2026-12-22
     status: active
+  - id: iw-212
+    added: 2026-12-23
+    status: active
+  - id: iw-213
+    added: 2026-12-23
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -402,3 +408,17 @@ Detail files (open with muse.read):
 - Pattern: The new writer arms the stored deadline, then blocks acquiring the mutex past any bound; the in-flight writer keeps the zero deadline it started with. Fake-connection tests pass because they model the session, not the wrapper's store-only semantics.
 - Do instead: Propagate deadline changes to the raw connection immediately (respecting close state under the same lock), audit every other user of the wrapper for stale-deadline effects, and regression-test with the real wrapper plus a genuinely in-flight competing writer.
 - Why: Deadlines only bound work they can interrupt; arming a value nobody reads until the blocked work finishes bounds nothing.
+
+## [iw-212] A dial-time verdict does not cover pooled-connection reuse
+
+- Trigger: A fetch/redirect guard judges targets at dial time (answer and concrete-address checks) while transports are shared and keep-alive pooling is on.
+- Pattern: A legitimate original fetch to a name resolving to a blocked address leaves an idle pooled connection; a later armed redirect to the same authority reuses it with no dial, so no verdict ever runs. Disabling keep-alives closes idle reuse but not concurrent HTTP/2 sharing before first stream assignment, so "every hop dials" overclaims.
+- Do instead: Disable keep-alives on shared fetch transports, mark armed hops Close, enumerate every shared pool (including fresh-per-fetch twins and why they are safe), and document the concurrent-sharing residual instead of claiming elimination. Regression-test the pooled-reuse sequence, not only the flag.
+- Why: The guard's state is per-fetch; a pooled connection carries no record of the verdict it was dialled under.
+
+## [iw-213] A truncation cap must judge fragments against the truncated tail
+
+- Trigger: Adding an input cap with overlap to a scrubber/redactor whose fragment decisions use unbounded lookahead (a proving delimiter far past the secret).
+- Pattern: The retained window is scrubbed in isolation, so a credential whose proving delimiter sits past the overlap is emitted in clear even though the uncapped scrubber masks it; crossing tests that only place the secret across the cap all pass.
+- Do instead: Pass the truncated tail into the scrub decision (scan only to the first proving delimiter or stop token and seed the lookahead ranks), or over-redact fragment tokens when truncating. Pin regressions with the proving delimiter past the overlap, plus a plain-text control that keeps its fast path.
+- Why: Redaction correctness is a property of the whole text; a cap that changes what the scrubber can see changes what it decides.
