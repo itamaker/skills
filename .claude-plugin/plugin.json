@@ -1,8 +1,8 @@
 {
   "name": "itamaker-skills",
-  "version": "2.4.2",
+  "version": "2.4.3",
   "icon": "./.claude-plugin/icon.png",
-  "description": "Zhaoyang Jia's agent skills: agent delivery, tooling and evaluation, web page export, a cloud browser and design tools, Go workspace management, and local app shortcuts.",
+  "description": "Zhaoyang Jia's agent skills: agent delivery, tooling and evaluation, web page export, PDF study annotation, a cloud browser and design tools, Go workspace management, and local app shortcuts.",
   "author": {
     "name": "Zhaoyang Jia",
     "url": "https://github.com/itamaker"
@@ -31,6 +31,7 @@
     "./skills/web/remote-browser",
     "./skills/dev/go-workspace-skill",
     "./skills/dev/shipyard",
+    "./skills/dev/pdf-study-annotator",
     "./skills/dev/bp"
   ]
 }
