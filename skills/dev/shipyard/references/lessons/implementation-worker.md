@@ -102,6 +102,12 @@ lessons:
   - id: iw-207
     added: 2026-12-22
     status: active
+  - id: iw-208
+    added: 2026-12-22
+    status: active
+  - id: iw-209
+    added: 2026-12-22
+    status: active
 ---
 
 # Implementation-worker lessons
