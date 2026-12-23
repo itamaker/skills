@@ -159,6 +159,9 @@ lessons:
   - id: ca-053
     added: 2026-12-23
     status: active
+  - id: ca-054
+    added: 2026-12-23
+    status: active
 ---
 
 # Code-advisor lessons
@@ -537,3 +540,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The test passes both with and without the fix because a neighbouring mechanism (an older deadline arm, a rendezvous pipe blocking the other direction, a queue position one step earlier) releases the wait anyway; the claimed interleaving never occurs, so the regression can return undetected.
 - Do instead: In re-review, mutate the fix away in a throwaway copy and require the new test to fail; if it still passes, identify which mechanism actually released the wait and demand the test be reshaped (block the correct direction/queue) until the mutation discriminates.
 - Why: A regression test that cannot fail is documentation, not protection; mutation is the cheapest proof it pins the shape.
+
+## [ca-054] Trace a computed value to the wire, not just to the handler result
+
+- Trigger: A lane adds reporting fields (bounds, counters, gap flags) to a handler/tool result and claims consumers can now detect loss or turnover.
+- Pattern: The handler computes the fields and unit tests assert them on the internal result, but the renderer/dispatcher that serialises the actual wire response drops unknown fields, so the feature is dead code for every real consumer while all tests pass.
+- Do instead: In review, follow the value through rendering/dispatch to the exact bytes a consumer receives; require a wire-level test asserting the field (or notice) is present with correct values, absent/byte-identical in the clean case, and not duplicated on sibling surfaces that already carry it.
+- Why: Internal-result assertions prove computation, not delivery; only the wire is the contract.

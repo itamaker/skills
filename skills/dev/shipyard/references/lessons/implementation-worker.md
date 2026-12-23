@@ -141,6 +141,12 @@ lessons:
   - id: iw-220
     added: 2026-12-23
     status: active
+  - id: iw-221
+    added: 2026-12-23
+    status: active
+  - id: iw-222
+    added: 2026-12-23
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -492,3 +498,17 @@ Detail files (open with muse.read):
 - Pattern: The budget covers the main path but a fallback path (exact value when no canonical verifies, uncached search per distinct key, memo copy before budget check) retains or burns per item again, so an adversary spends the budget with a few items then replays the fallback shape a thousand times and the aggregate bound is fictional. Each fix round closes the probed fallback and the next one reopens it.
 - Do instead: Enumerate every return path of the converter and charge each against the aggregate budget or return a shared constant; cap searches/caches converter-wide across distinct keys, not per key; check budget before copying keys/values into memos. Pin an aggregate regression test: budget-spender items first, then many fallback-shape items, asserting retained bytes and elapsed stay bounded.
 - Why: Adversaries route around budgets through the least-charged path; a bound that exempts fallbacks bounds only honest inputs.
+
+## [iw-221] A skip/short-circuit gate must be at least as wide as the check it skips
+
+- Trigger: A relevance gate decides whether a full validation/guard re-run is needed (same-body refresh, unchanged-input short-circuit, cache-hit skip), using a cheap predicate such as a case-folded substring search.
+- Pattern: The gate folds or normalises more narrowly than the guard/matcher it protects — e.g. gate lowercases while the matcher uppercases, and Unicode fold is asymmetric (some letters fold up but not down) — so a legacy/hostile input spelled in the wider fold is evaluated by the matcher, would be denied by the guard, yet never triggers re-judging and survives every refresh.
+- Do instead: Derive the gate predicate from the guard's own classification (same fold direction, same tokenisation), or drop the gate for the whole class; pin legacy-plant tests in every twin implementation, including nested/combinator spellings, and mutation-prove by reverting the gate.
+- Why: A short-circuit is only sound if its trigger set is a superset of the full check's; any width gap is a permanent bypass for inputs already inside.
+
+## [iw-222] Single-sourcing a helper means enumerating every twin call site
+
+- Trigger: Replacing duplicated per-surface logic (redaction, validation, formatting) with one shared helper across parallel implementations (HTTP + MCP, controller + CLI).
+- Pattern: Most call sites migrate, one twin keeps the old weaker variant, and the existing test for that twin passes under both because its fixture only exercises the shape the old variant already handled — recreating exactly the drift the refactor claimed to remove.
+- Do instead: Grep the tree for the old helper and every echo/consumer of the value, list each site as migrated or explicitly residual with a reason, and add a fixture in the shape only the new helper handles (positional vs URL-shaped, nested vs flat) at each migrated twin.
+- Why: Drift survives in the twin nobody re-checked; a shape-discriminating fixture is what makes the miss fail loudly.
