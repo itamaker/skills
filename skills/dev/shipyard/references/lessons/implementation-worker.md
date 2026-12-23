@@ -147,6 +147,15 @@ lessons:
   - id: iw-222
     added: 2026-12-23
     status: active
+  - id: iw-223
+    added: 2026-12-23
+    status: active
+  - id: iw-224
+    added: 2026-12-23
+    status: active
+  - id: iw-225
+    added: 2026-12-23
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -512,3 +521,24 @@ Detail files (open with muse.read):
 - Pattern: Most call sites migrate, one twin keeps the old weaker variant, and the existing test for that twin passes under both because its fixture only exercises the shape the old variant already handled — recreating exactly the drift the refactor claimed to remove.
 - Do instead: Grep the tree for the old helper and every echo/consumer of the value, list each site as migrated or explicitly residual with a reason, and add a fixture in the shape only the new helper handles (positional vs URL-shaped, nested vs flat) at each migrated twin.
 - Why: Drift survives in the twin nobody re-checked; a shape-discriminating fixture is what makes the miss fail loudly.
+
+## [iw-223] A terminal error must join the close it announces
+
+- Trigger: A session/stream type signals failure by broadcasting an error to blocked readers and closing the underlying connection, with the broadcast and the close as separate steps (often under a once-guard).
+- Pattern: A reader woken by the broadcast returns the terminal error before the closer thread runs the actual close, so callers observe "session dead" while the connection, goroutines, and buffers are still alive; cleanup that assumes the error implies closed leaks or races.
+- Do instead: Have every terminal return path join the close (block until the once-guarded close completes, performing it itself if it wins the once) before surfacing the error, without holding the session lock during the join; keep drain-queued-data-first semantics ahead of the terminal check. Pin a test where the broadcast wins the race and the connection is already closed when the error returns.
+- Why: An error is a promise about state; if the close lags the announcement, every consumer's cleanup reasoning is built on a race.
+
+## [iw-224] Timing assertions must start the clock before arming the timer
+
+- Trigger: A test arms a short deadline/timeout, then measures elapsed from a later point (after setup or goroutine launch) and asserts most of the duration was waited out.
+- Pattern: Under CI load the gap between arming and measuring eats most of a short deadline, so the operation correctly expires "too early" relative to the measurement start and the test flakes only in full-suite runs.
+- Do instead: Start the clock before arming, size the deadline well above plausible scheduling gaps, and assert a lower bound with real margin; keep the upper bound generous. Reproduce by running the full package, not just the single test.
+- Why: The deadline is absolute wall-clock; a measurement that starts late tests scheduler latency, not the code.
+
+## [iw-225] A new refusal must surface at every entry surface
+
+- Trigger: Adding a guard that can refuse an operation (cooldown, quota, kill switch) reachable from several surfaces: API, dashboard/UI, CLI, MCP/tool layer.
+- Pattern: The core refuses correctly and the API returns a named error, but one surface swallows it — a UI handler that ignores the error and re-renders success state, a CLI that prints the message but exits zero — so users on that surface see silent no-ops and retry into the guard.
+- Do instead: Enumerate every entry surface when adding a refusal; each must render the refusal distinctly (visible message, disabled control with reason, nonzero exit) and pin a test per surface asserting the refusal is observable there, not just returned by the core.
+- Why: A guard users cannot see reads as a broken button; the refusal is part of the feature, not an error path to wire later.
