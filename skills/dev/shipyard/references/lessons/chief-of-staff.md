@@ -9,6 +9,12 @@ lessons:
   - id: cos-003
     added: 2026-11-30
     status: active
+  - id: cos-004
+    added: 2026-12-24
+    status: active
+  - id: cos-005
+    added: 2026-12-24
+    status: active
 ---
 
 # Chief-of-staff lessons
@@ -36,3 +42,17 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Treating the null field as a regression — the bundled snapshot carries the base data, but the fetched fields only arrive with the refresh.
 - Do instead: Run the fetch first (the manual refresh), then assert the field; record the pre-fetch null as the known baseline.
 - Why: Failing the ship on a baseline null blocks a good release; asserting after the fetch checks the real behaviour.
+
+## [cos-004] Twin lanes touching one function need a coordinator merge, then a full-suite integration gate
+
+- Trigger: Two parallel lanes modify the same function or invariant (one bounds execution, the other coalesces calls into it), each green on its own branch.
+- Pattern: The merge conflicts textually, and even after resolving, each lane's tests assume the other's old behaviour: a neighbour-case test now trips the other lane's new refusal, an invariant differential test contradicts the other lane's documented widening. Per-lane harness runs stay green; only the full suite on the merged tree catches it.
+- Do instead: The coordinator merges by combining both invariants explicitly (state how the bounds compose), renames colliding test helpers, and treats the post-merge full suite as the integration gate. Fix stale tests to the new documented semantics with a comment naming the lane that changed them; never revert a reviewed lane to make an old test pass.
+- Why: Parallel lanes are each correct against a stale base; integration correctness is a separate claim that only the merged tree can evidence.
+
+## [cos-005] Recovering a dead coordinator's round starts from a worktree inventory, not the branch list
+
+- Trigger: A coordinator dies mid-round; some lanes merged, some branches built, some work only as uncommitted changes in worker worktrees.
+- Pattern: Branch lists miss uncommitted work entirely, and assuming built lanes were reviewed merges unreviewed code; assuming they were not discards finished work.
+- Do instead: Inventory three sets separately -- merged commits, lane branches, dirty worktrees -- and treat every unmerged lane as unreviewed unless a recorded advisor verdict exists. Finish dirty worktrees as-is (commit, review, merge or drop-and-document) rather than rebuilding them.
+- Why: Uncommitted work is invisible to every branch-based status check, and it is usually the majority of what a dead round leaves behind.

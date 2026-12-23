@@ -162,6 +162,9 @@ lessons:
   - id: ca-054
     added: 2026-12-23
     status: active
+  - id: ca-055
+    added: 2026-12-24
+    status: active
 ---
 
 # Code-advisor lessons
@@ -547,3 +550,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The handler computes the fields and unit tests assert them on the internal result, but the renderer/dispatcher that serialises the actual wire response drops unknown fields, so the feature is dead code for every real consumer while all tests pass.
 - Do instead: In review, follow the value through rendering/dispatch to the exact bytes a consumer receives; require a wire-level test asserting the field (or notice) is present with correct values, absent/byte-identical in the clean case, and not duplicated on sibling surfaces that already carry it.
 - Why: Internal-result assertions prove computation, not delivery; only the wire is the contract.
+
+## [ca-055] When test execution is blocked for the advisor, split the verdict: code GO, test evidence owed
+
+- Trigger: The advisor's environment refuses to run tests (risk check, sandbox policy, missing toolchain) in the review worktree.
+- Pattern: The advisor either stalls the lane waiting for execution it cannot get, or issues an unqualified GO that silently implies tests passed.
+- Do instead: Issue the code verdict on inspection and mutation reasoning, state explicitly that test execution was blocked and which targeted runs are owed, and have the coordinator run exactly those on the lane tip before merging, recording who ran what. A conditional whose only condition is green targeted tests is mergeable once the coordinator evidences them.
+- Why: Review quality and test evidence are separate claims; conflating them either blocks good lanes or launders unrun tests into a GO.
