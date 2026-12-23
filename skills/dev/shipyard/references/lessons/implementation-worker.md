@@ -129,6 +129,15 @@ lessons:
   - id: iw-216
     added: 2026-12-23
     status: active
+  - id: iw-217
+    added: 2026-12-23
+    status: active
+  - id: iw-218
+    added: 2026-12-23
+    status: active
+  - id: iw-219
+    added: 2026-12-23
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -452,3 +461,24 @@ Detail files (open with muse.read):
 - Pattern: A predictable temp name written with truncation follows a planted symlink; create-mode permissions are widened by umask; without file fsync before rename and directory fsync after, a crash can leave a renamed but empty or missing file while the save reported success.
 - Do instead: Create the temp with O_CREATE|O_EXCL and a random name (retry on collision), chmod to the exact target mode before writing bytes, write fully, fsync, close with error checked, rename (or link for no-overwrite), then fsync the directory best-effort. Dedupe all writers through the one helper so the ordering cannot drift.
 - Why: Rename gives atomic visibility, not durability or symlink safety; those come from the create flags, the chmod timing, and the two fsyncs.
+
+## [iw-217] Half-close must exist at every layer or propagation is a no-op
+
+- Trigger: Adding end-of-input propagation to a relay whose legs are wrapped transports (framed protocols, websocket/grpc-style pipes, counting/replay wrappers around sockets).
+- Pattern: The relay calls CloseWrite through a type assertion; every wrapper that embeds the connection interface without delegating CloseWrite, and every framed transport with no end-of-input frame, silently swallows the signal. The relay still drains, so tests pass while the peer never learns input ended and waits out the drain bound. Changing teardown semantics also breaks distant tests that assumed first-EOF destroys both legs and never close their client.
+- Do instead: Inventory every leg type the relay can receive, give each a real end-of-input signal (protocol FIN/empty chunk/END_STREAM/close frame) or an explicit exported unsupported error with state clearing, and delegate through every wrapper under the same lock that guards writes. State honestly which transports only seal locally. After the semantics change, grep the whole tree for tests asserting post-EOF settlement and close their client legs.
+- Why: A half-close signal is only as real as the weakest wrapper; a silent no-op converts a correctness feature into a bounded hang.
+
+## [iw-218] Cap conversion before materialisation, not after
+
+- Trigger: Converting untrusted structured input (key/value pairs, nested values, string fragments) into maps, joined strings, or encoded forms with a size cap checked on the result.
+- Pattern: The expansion happens during conversion: duplicate keys, per-pair overhead, or repeated concatenation blow memory quadratically or worse before the post-hoc cap ever runs, so the cap documents a bound the code does not enforce.
+- Do instead: Charge the budget as each pair/fragment is consumed, stop at cap-plus-one so truncation stays detectable, flatten iteratively instead of recursively concatenating, and apply byte caps to values at admission. Pin a test whose input is small on the wire but expands past the cap only if materialised first.
+- Why: A limit checked after allocation is an assertion about the past; the resource cost was already paid.
+
+## [iw-219] An optional-in-schema argument that starts filtering breaks existing callers
+
+- Trigger: A query tool gains filtering on a parameter the schema declares optional, while the runtime historically required or ignored it.
+- Pattern: Callers that omit the parameter (valid per schema) suddenly get empty results, a hard error, or unfiltered output depending on which layer wins; substring/token matching hides the breakage until exact-match tightening exposes it.
+- Do instead: Decide the omitted-parameter semantics explicitly (no filter), keep schema and runtime in agreement, refuse only genuinely invalid values (such as an empty name) with a named error, and pin tests for omitted, empty, exact, and substring cases separately.
+- Why: Optional in the schema is a compatibility promise; making the runtime stricter than the schema breaks callers who followed the contract.
