@@ -156,6 +156,9 @@ lessons:
   - id: ca-052
     added: 2026-12-21
     status: active
+  - id: ca-053
+    added: 2026-12-23
+    status: active
 ---
 
 # Code-advisor lessons
@@ -527,3 +530,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Each review round closes the probed shapes and the next construct class leaks — encoded heads, skeleton-delimiter interleaving, cross-delimiter scanners, synthetic-tail suppression, scheme-colon spans with no trigger byte — because the check enumerates shapes instead of proving the prefix trigger-free.
 - Do instead: Oracle-probe bounded vs full-scrub-then-truncate with heads in the kept window and deciding tails past the cut across encoding, delimiter, and filler classes; require a construction argument (any trigger in prefix falls back) rather than accepting shape lists.
 - Why: The deciding context is unbounded; only a trigger argument bounds it.
+
+## [ca-053] Mutation-prove a regression test pins the shape it claims
+
+- Trigger: A fix adds a regression test for a concurrency/timing shape (blocked writer, stalled peer, gated queue) and the narrow re-review must confirm the test actually exercises that shape.
+- Pattern: The test passes both with and without the fix because a neighbouring mechanism (an older deadline arm, a rendezvous pipe blocking the other direction, a queue position one step earlier) releases the wait anyway; the claimed interleaving never occurs, so the regression can return undetected.
+- Do instead: In re-review, mutate the fix away in a throwaway copy and require the new test to fail; if it still passes, identify which mechanism actually released the wait and demand the test be reshaped (block the correct direction/queue) until the mutation discriminates.
+- Why: A regression test that cannot fail is documentation, not protection; mutation is the cheapest proof it pins the shape.

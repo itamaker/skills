@@ -138,6 +138,9 @@ lessons:
   - id: iw-219
     added: 2026-12-23
     status: active
+  - id: iw-220
+    added: 2026-12-23
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -482,3 +485,10 @@ Detail files (open with muse.read):
 - Pattern: Callers that omit the parameter (valid per schema) suddenly get empty results, a hard error, or unfiltered output depending on which layer wins; substring/token matching hides the breakage until exact-match tightening exposes it.
 - Do instead: Decide the omitted-parameter semantics explicitly (no filter), keep schema and runtime in agreement, refuse only genuinely invalid values (such as an empty name) with a named error, and pin tests for omitted, empty, exact, and substring cases separately.
 - Why: Optional in the schema is a compatibility promise; making the runtime stricter than the schema breaks callers who followed the contract.
+
+## [iw-220] An aggregate budget must charge every retention path, fallbacks included
+
+- Trigger: Bounding retained memory/CPU across many converted items (pairs, entries, expansions) with per-item caps plus an aggregate budget, where some paths substitute a canonical/shared value once the budget is spent.
+- Pattern: The budget covers the main path but a fallback path (exact value when no canonical verifies, uncached search per distinct key, memo copy before budget check) retains or burns per item again, so an adversary spends the budget with a few items then replays the fallback shape a thousand times and the aggregate bound is fictional. Each fix round closes the probed fallback and the next one reopens it.
+- Do instead: Enumerate every return path of the converter and charge each against the aggregate budget or return a shared constant; cap searches/caches converter-wide across distinct keys, not per key; check budget before copying keys/values into memos. Pin an aggregate regression test: budget-spender items first, then many fallback-shape items, asserting retained bytes and elapsed stay bounded.
+- Why: Adversaries route around budgets through the least-charged path; a bound that exempts fallbacks bounds only honest inputs.
