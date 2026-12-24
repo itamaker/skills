@@ -159,6 +159,12 @@ lessons:
   - id: iw-226
     added: 2026-12-24
     status: active
+  - id: iw-227
+    added: 2026-12-24
+    status: active
+  - id: iw-228
+    added: 2026-12-24
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -552,3 +558,17 @@ Detail files (open with muse.read):
 - Pattern: The stash stack is shared by the whole repository, not per-worktree, so the pop applies whichever lane stashed most recently -- another worker's uncommitted changes land in this tree, and both lanes lose track of their WIP.
 - Do instead: Avoid stash in parallel-lane work; commit WIP on the lane branch instead. If a stash must be used, record its hash at creation and apply by hash (`git stash apply <hash>`), verifying the diff belongs to your lane before continuing.
 - Why: Worktrees isolate working directories and indexes, not the stash reflog; assuming otherwise silently cross-contaminates lanes.
+
+## [iw-227] A truncation marker must track truncation, not redaction shrinkage
+
+- Trigger: A bounded echo/display truncates long values and also redacts secret-shaped values, deciding whether to append a truncation marker from the pre-redaction length or from whether redaction changed the text.
+- Pattern: Redaction can shrink a value below the bound without cutting anything, yet marker logic keyed on redaction or original length still appends a truncation marker, falsely claiming bytes were dropped; meanwhile tests in untouched packages pin the old marker/placeholder shape, so fixing one package leaves distant expectations asserting the false marker.
+- Do instead: Append the marker only when bytes were actually cut by the bound, tracking that as an explicit flag through redaction; no marker when redaction alone brings the value under the bound. When changing a message-shape contract, grep the whole repo for tests pinning the old marker/placeholder shape across untouched packages, classify each expectation as genuinely truncated versus redaction-shrunk before updating it, and pin the new contract explicitly for both cases.
+- Why: A truncation marker is a claim about information loss; tying it to redaction makes the output lie about completeness and trains consumers and tests to ignore it when truncation really happened.
+
+## [iw-228] HTML numeric character references do not round-trip C1 controls
+
+- Trigger: Generating HTML with quoted attributes (or text) and escaping control/non-ASCII characters as numeric character references, assuming the parser inverts the escape exactly.
+- Pattern: The HTML tokenizer remaps numeric references for C1 controls (U+0080-U+009F) through the Windows-1252 table, so parsing the generated markup yields different characters than the source value; output-shape tests pinning the escaped text pass while the value silently changes on round-trip.
+- Do instead: Leave C1 controls raw in quoted attributes, where they parse back as themselves, instead of numeric-escaping them; assert parser-level round-trip by parsing the generated markup back with a real HTML parser and comparing exact attribute/text values, including the C1 range boundaries.
+- Why: An escape is only correct if the target parser inverts it; a spec-mandated remapping makes a plausible-looking escape a lossy encoding that snapshot tests cannot see.

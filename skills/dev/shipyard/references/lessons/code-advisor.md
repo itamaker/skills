@@ -174,6 +174,9 @@ lessons:
   - id: ca-058
     added: 2026-12-24
     status: active
+  - id: ca-059
+    added: 2026-12-24
+    status: active
 ---
 
 # Code-advisor lessons
@@ -587,3 +590,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: A spelling a reader accepts (e.g. a Unicode case-fold variant that lowercases to the credential name) is not recognized by the narrower redactor, so the value echoes in cleartext exactly where masking was promised; each layer looks correct in isolation.
 - Do instead: Enumerate every fold/normalization any reader applies to the name space and make the redactor's matching a superset, judging by the exact post-fold name rather than prefix shape; probe the exotic spellings against both reader acceptance and redactor masking.
 - Why: Masking that is narrower than acceptance is a leak with extra steps; the safe direction is over-masking display, never under-masking.
+
+## [ca-059] A redaction fix needs a parent-version differential, not only new probes
+
+- Trigger: Reviewing a fix that masks a newly found secret spelling or surface, where fresh adversarial probes for the reported shape all pass.
+- Pattern: Fixing one surface/spelling exposes neighbour forms on other surfaces, and the fix itself can unmask values the parent version masked; new probes only check shapes the reviewer imagined. In a segmented scan, a clean segment judged by name alone or value alone can stop or skip the scan, letting later secrets leak behind clean segments.
+- Do instead: Adversarially probe every output surface, and compare against the parent version over the same corpus to catch fix-introduced unmasking -- any value masked before and clear now is a blocker until adjudicated. Require the scan to judge each segment by both name class and value region and to continue past clean segments rather than terminating or skipping the rest.
+- Why: Redaction regressions are silent leaks; only a parent differential distinguishes a still-leaking old shape from a leak the fix created, and segmented input hides secrets behind the first clean segment.
