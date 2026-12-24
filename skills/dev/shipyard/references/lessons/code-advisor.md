@@ -165,6 +165,9 @@ lessons:
   - id: ca-055
     added: 2026-12-24
     status: active
+  - id: ca-056
+    added: 2026-12-24
+    status: active
 ---
 
 # Code-advisor lessons
@@ -557,3 +560,10 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: The advisor either stalls the lane waiting for execution it cannot get, or issues an unqualified GO that silently implies tests passed.
 - Do instead: Issue the code verdict on inspection and mutation reasoning, state explicitly that test execution was blocked and which targeted runs are owed, and have the coordinator run exactly those on the lane tip before merging, recording who ran what. A conditional whose only condition is green targeted tests is mergeable once the coordinator evidences them.
 - Why: Review quality and test evidence are separate claims; conflating them either blocks good lanes or launders unrun tests into a GO.
+
+## [ca-056] Scope widened matching to records the legacy writer could produce
+
+- Trigger: A fix widens match/claim semantics to accommodate a legacy record form (an old writer stored an edge form current readers strip), normalizing the lookup key for every record.
+- Pattern: Normalizing for all records silently changes behaviour for inputs no writer ever produces -- a record form that should claim nothing suddenly claims an operator-owned variant -- and per-lane tests stay green because they only probe the legacy shape. A differential reference with an adversarial input pool catches it at integration time.
+- Do instead: Characterize exactly which record forms the legacy writer could emit, scope the widened matching to that predicate, and keep every other input on the exact prior semantics. Treat a differential failure after a "targeted" fix as evidence the fix's scope, not the reference, is wrong until adjudicated; pin both the legacy claim and the non-legacy no-claim.
+- Why: Compatibility widening is a claim about a specific historical writer; unscoped, it becomes a silent semantics change for the whole input space.
