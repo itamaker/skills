@@ -168,6 +168,12 @@ lessons:
   - id: ca-056
     added: 2026-12-24
     status: active
+  - id: ca-057
+    added: 2026-12-24
+    status: active
+  - id: ca-058
+    added: 2026-12-24
+    status: active
 ---
 
 # Code-advisor lessons
@@ -567,3 +573,17 @@ starting work. Protocol: [lessons.md](../lessons.md).
 - Pattern: Normalizing for all records silently changes behaviour for inputs no writer ever produces -- a record form that should claim nothing suddenly claims an operator-owned variant -- and per-lane tests stay green because they only probe the legacy shape. A differential reference with an adversarial input pool catches it at integration time.
 - Do instead: Characterize exactly which record forms the legacy writer could emit, scope the widened matching to that predicate, and keep every other input on the exact prior semantics. Treat a differential failure after a "targeted" fix as evidence the fix's scope, not the reference, is wrong until adjudicated; pin both the legacy claim and the non-legacy no-claim.
 - Why: Compatibility widening is a claim about a specific historical writer; unscoped, it becomes a silent semantics change for the whole input space.
+
+## [ca-057] Calibrate rate budgets against the peer stack's real grant granularity
+
+- Trigger: A flood/rate budget is sized from protocol arithmetic (window size, frame counts) and reviewed for whether legitimate traffic can trip it.
+- Pattern: The arithmetic assumes the peer replenishes in large units (e.g. half-window grants), but the actual peer library replenishes at a small fixed threshold, so legitimate throughput emits far more frames per byte than assumed and the budget kills healthy connections at a fraction of the intended rate.
+- Do instead: Read the peer implementation's actual refresh threshold (vendored dependency source, not the RFC) and redo the math at that granularity; pin the derived throughput (refill/frames-per-unit x unit size) in a test so changing a constant forces re-deriving the claim.
+- Why: A budget is only as safe as its worst-case legitimate cadence, and that cadence is a property of the peer code, not the protocol.
+
+## [ca-058] Redaction matching must be at least as wide as every reader fold
+
+- Trigger: A display/redaction layer masks credential-shaped names while other readers (parsers, dispatch, config loaders) fold case or Unicode variants when accepting those same names.
+- Pattern: A spelling a reader accepts (e.g. a Unicode case-fold variant that lowercases to the credential name) is not recognized by the narrower redactor, so the value echoes in cleartext exactly where masking was promised; each layer looks correct in isolation.
+- Do instead: Enumerate every fold/normalization any reader applies to the name space and make the redactor's matching a superset, judging by the exact post-fold name rather than prefix shape; probe the exotic spellings against both reader acceptance and redactor masking.
+- Why: Masking that is narrower than acceptance is a leak with extra steps; the safe direction is over-masking display, never under-masking.

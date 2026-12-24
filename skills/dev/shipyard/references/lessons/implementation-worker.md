@@ -156,6 +156,9 @@ lessons:
   - id: iw-225
     added: 2026-12-23
     status: active
+  - id: iw-226
+    added: 2026-12-24
+    status: active
 ---
 
 # Implementation-worker lessons
@@ -542,3 +545,10 @@ Detail files (open with muse.read):
 - Pattern: The core refuses correctly and the API returns a named error, but one surface swallows it — a UI handler that ignores the error and re-renders success state, a CLI that prints the message but exits zero — so users on that surface see silent no-ops and retry into the guard.
 - Do instead: Enumerate every entry surface when adding a refusal; each must render the refusal distinctly (visible message, disabled control with reason, nonzero exit) and pin a test per surface asserting the refusal is observable there, not just returned by the core.
 - Why: A guard users cannot see reads as a broken button; the refusal is part of the feature, not an error path to wire later.
+
+## [iw-226] Git stash is repo-wide across worktrees; never bare-pop in parallel lanes
+
+- Trigger: Multiple workers run in separate git worktrees of one repository and a worker stashes WIP, later running a bare `git stash pop`.
+- Pattern: The stash stack is shared by the whole repository, not per-worktree, so the pop applies whichever lane stashed most recently -- another worker's uncommitted changes land in this tree, and both lanes lose track of their WIP.
+- Do instead: Avoid stash in parallel-lane work; commit WIP on the lane branch instead. If a stash must be used, record its hash at creation and apply by hash (`git stash apply <hash>`), verifying the diff belongs to your lane before continuing.
+- Why: Worktrees isolate working directories and indexes, not the stash reflog; assuming otherwise silently cross-contaminates lanes.
