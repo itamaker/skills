@@ -26,7 +26,12 @@ first, encode the lesson in structure.
    with a reproduction: it becomes a failing test or a fix in the same
    ticket. A pass records the tool, version, bounds, and assumptions
    beside the revision.
-5. **Keep it recheckable.** The model and its runner live with the code,
+5. **Show the model when a human owns the behavior.** Render the state
+   machine or proof structure as a diagram beside the model, generated
+   from the same source, so the owner reviews what was actually checked
+   rather than a description of it. A hand-drawn diagram that can drift
+   from the model is decoration.
+6. **Keep it recheckable.** The model and its runner live with the code,
    wired into the affected checks for changes that touch the modeled
    surface. When the code drifts from the model, the check fails and
    the ticket decides which side is wrong; silent drift voids the proof.

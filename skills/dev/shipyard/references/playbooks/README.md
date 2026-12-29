@@ -13,7 +13,12 @@ names it in the brief (`Playbook:` in the
 [common brief](../roles/README.md)). Copy the playbook's steps into the
 ticket record and check them off as they complete; a skipped step records
 why. Work that matches no playbook runs on the lane rules alone; do not
-force a fit, and do not invent a playbook mid-round.
+force a fit. For large, cross-cutting, or unattended work with no fit,
+the coordinator designs a one-off playbook before dispatch: numbered
+steps, the evidence each step produces, the stop conditions, and the
+reply shape, written into the ticket record where a reviewer can audit
+it. A one-off playbook that gets used twice is promoted into this
+directory through the normal review path.
 
 | Playbook | For |
 | --- | --- |
