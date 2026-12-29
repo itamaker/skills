@@ -24,6 +24,7 @@ force a fit, and do not invent a playbook mid-round.
 | [Investigation](investigation.md) | Answering a question about the system without changing it. |
 | [Session handoff](session-handoff.md) | Pausing in-flight work cleanly, or resuming another agent's. |
 | [Bakeoff](bakeoff.md) | A contested approach: parallel attempts against one bar, keep the best parts. |
+| [Eval](eval.md) | Changing a skill or prompt: measure the behavior change blinded, or revert. |
 
 ## Rules every playbook inherits
 
