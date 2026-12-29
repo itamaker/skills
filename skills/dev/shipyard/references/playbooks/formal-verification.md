@@ -14,10 +14,18 @@ first, encode the lesson in structure.
    writers hold the lease, every retry terminates, the parser rejects
    what the grammar rejects. If the property cannot be stated, the work
    is an [investigation](investigation.md) first.
-2. **Pick the smallest tool that fits.** A model checker for state and
-   interleaving, a property-based test for input spaces, a proof
-   assistant only when the property is arithmetic or cryptographic and
-   nothing weaker reaches it. The tool's cost is part of the ticket.
+2. **Pick the smallest tool that fits.** For a finite state machine,
+   start with the bundled checker: describe states, variables,
+   transitions with guards and assignments, and invariants as JSON,
+   then run `scripts/statechart.py SPEC.json`. It explores every
+   reachable configuration and reports deadlocks, unreachable states,
+   invariant violations with a shortest counterexample path, and
+   nondeterministic choices; it is pure Python with no dependencies.
+   Reach for a heavier model checker only when the property needs
+   interleavings or unbounded data the finite model cannot express, a
+   property-based test for input spaces, and a proof assistant only
+   when the property is arithmetic or cryptographic. The tool's cost
+   is part of the ticket.
 3. **Model the boundary honestly.** The model covers the state and
    transitions the property quantifies over, with assumptions written
    down where the model abstracts the real system. An assumption that
