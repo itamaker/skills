@@ -16,6 +16,7 @@ All fields are required unless marked optional. Write `none` where a field expli
 Role: <role ID>
 Ticket: <ticket ID or none>
 Lane: <fast | standard | high-risk>
+Playbook: <playbook name or none> (optional)
 Objective: <one sentence describing the outcome>
 Source: <user instruction, ticket, or requirement>
 Repository / base / branch / worktree: <exact values; mark inapplicable fields explicitly>

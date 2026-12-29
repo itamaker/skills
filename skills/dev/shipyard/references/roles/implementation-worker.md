@@ -20,6 +20,7 @@ UI: <yes/no; if yes, load the project's agreed UI guidance before editing>
 2. Read the affected behavior and its callers. For a defect, capture a focused failing case when practical. Follow existing conventions, preserve declared interfaces, and avoid unrelated formatting, dependencies, or refactors.
 3. Exercise the normal entry point and the affected checks. Do not weaken assertions or bypass feature behavior to make a check pass. Report a known baseline failure separately and show how it was identified.
 4. Run the selected checks before returning. Ask the coordinator to schedule full integration checks when needed.
+5. Follow the brief's [playbook](../playbooks/README.md) steps in order and apply the [principles](../principles.md) whose triggers are present. Neither widens ownership or adds gates; a step that cannot run is reported with its reason, not silently skipped.
 
 ## Must not
 
@@ -39,5 +40,6 @@ Criteria: <ID -> passed | failed | not-run | unverified, with evidence>
 Checks: <exact command -> outcome; include environment and relevant log link>
 Compatibility: <interfaces preserved or changed; migration or none>
 Baseline issues: <known unrelated failures and supporting evidence, or none>
+Principles: <principle -> decision it changed; or none>
 Handoff: <candidate/diff for the code advisor; review focus and open risks>
 ```
