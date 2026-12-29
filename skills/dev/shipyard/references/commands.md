@@ -70,6 +70,8 @@ The profile indexes nearby manifests, project instructions, likely entry points 
 
 The generated sections are `discovery` and `suggested_roles`. Keep hand-edited preferences under `overrides`; refresh preserves them and any other custom top-level fields. For example, `overrides.roles.standard` can record your preferred owners for standard work. The profile is not a delivery authorization; continue using the project's existing delivery policy. Existing project settings and instruction files are never modified.
 
+Initialization also creates `.shipyard/verify.md` once, rendered from the discovered checks, entry points, and CI workflows; it is never overwritten, and `--init --dry-run` only reports that it would create it. The team edits it from there, and tickets that change a check or entry point update it in the same change.
+
 An identical profile is a no-op. Existing version 1 profiles migrate on refresh; manually changed legacy roles are preserved in `overrides.roles`. Invalid or unsupported profiles are left untouched. `--init` takes no other workflow flags except `--dry-run`.
 
 ## Save, inspect, and reset
