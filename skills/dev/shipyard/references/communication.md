@@ -28,8 +28,8 @@ sharpening does not start the work.
 
 Trigger: the user cannot name what they are building, so the request
 circles. From their files and words, list the two or three distinct
-problems the description could mean, with the sign that tells each
-apart, and pick the likeliest. Offer the expert terms that would change
+problems the description could mean, each with the observation that
+separates it from the others, and pick the likeliest. Offer the expert terms that would change
 what gets built, each tied to a part of their description. End with the
 request rewritten in the sharper vocabulary.
 
