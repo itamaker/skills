@@ -206,3 +206,43 @@ class ShipyardCommandTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RouteStatusCommandTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.project = Path(self.temporary.name)
+
+    def call(self, *arguments):
+        return command.handle(list(arguments), cwd=self.project)
+
+    def test_lane_and_playbook_return_a_recorded_intent(self):
+        result = self.call('--lane', 'high-risk', '--playbook', 'bug-fix')
+        self.assertEqual(result['mode'], 'route_intent')
+        self.assertTrue(result['record'])
+        self.assertEqual((result['lane'], result['playbook']), ('high-risk', 'bug-fix'))
+
+    def test_unknown_playbook_lists_the_choices(self):
+        with self.assertRaises(command.CommandError) as caught:
+            self.call('--playbook', 'nope')
+        self.assertIn('bug-fix', str(caught.exception))
+
+    def test_route_question_executes_nothing(self):
+        result = self.call('--route', 'fix the login crash')
+        self.assertEqual(result['mode'], 'route_question')
+        self.assertFalse(result['record'])
+
+    def test_status_is_read_only_project_state(self):
+        (self.project / '.shipyard').mkdir()
+        (self.project / '.shipyard/verify.md').write_text('# Verify\n')
+        result = self.call('--status')
+        self.assertEqual(result['mode'], 'status')
+        self.assertTrue(result['verify_guide'])
+        self.assertFalse(result['profile'])
+
+    def test_route_family_rejects_mixing(self):
+        with self.assertRaises(command.CommandError):
+            self.call('--status', '--lane', 'fast')
+        with self.assertRaises(command.CommandError):
+            self.call('--route', 'x', '--config')

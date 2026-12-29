@@ -7,7 +7,30 @@ Muse has no `/shipyard` or `$shipyard` command: stage/model settings are recorde
 
 ## Everyday use
 
-Plain-language tasks work with the defaults. Use `--init` for a project profile, `--dry-run` for a read-only delivery plan, and `--config` to inspect current settings. A bare invocation asks for delivery, so start with `--dry-run` if you only want to inspect the scope. `--help` groups the full list into everyday commands and advanced settings.
+Plain-language tasks work with the defaults. Use `--init` for a project profile, `--dry-run` for a read-only delivery plan, `--config` to inspect current settings, `--route` to ask which setup fits a task, and `--status` for read-only project state. Stage assignments save by default; add `--task` to apply one without saving. A bare invocation asks for delivery, so start with `--dry-run` if you only want to inspect the scope. `--help` groups the full list into everyday commands and advanced settings.
+
+## Route, fix a lane or playbook, check status
+
+```text
+/shipyard --route "fix the login crash"
+/shipyard --lane high-risk --playbook bug-fix
+/shipyard --status
+```
+
+- `--route TASK` is a read-only question: which lane, playbook, roles,
+  and model tiers fit this task (see [routing.md](routing.md)). It
+  executes nothing and records nothing.
+- `--lane fast|standard|high-risk` and `--playbook NAME` fix the routing
+  for this task instead of inferring it. The playbook name is validated
+  against `references/playbooks/`; an unknown name is an error listing
+  the choices. The result is a recorded intent for the ticket record; it
+  saves no setting, and a fixed lane still pays its gates.
+- `--status` is read-only project state: whether the profile and verify
+  guide exist, the current branch, and the dirty-file count. For the
+  live round view, use `/shipyard web`; the run log behind it is
+  `scripts/run_log.py --emit` (see [web.md](web.md#run-log)).
+
+These three forms take no other options and cannot be combined.
 
 ## Advanced model overrides
 
@@ -104,7 +127,7 @@ The skill host supplies the active client and established authorized project. It
 
 1. Put a JSON object into a temporary file using a structured Write/apply-patch tool: `arguments` is the literal tail after the skill name, `client` is `codex` or `claude`, and `project` is the established authorized root. Optional controlled fields are `user_config`, `trust_project`, and `no_project_settings`.
 2. Run the fixed helper path with `--input-json`, redirecting stdin from that generated temporary path. No user argument text belongs in the shell command itself.
-3. Interpret the result's mode. For `ship_dry_run`, `cleanup_dry_run`, or `install_dry_run`, show the report and stop. `ship` is the read-only report for a bare invocation; follow [ship the current changes](delivery.md#ship-the-current-changes); `natural` follows the natural-language configuration/delivery path. `settings`/`config` report the helper result. `task_override_intent`/`next_override_intent` update only the coordinator task record when `record=true`; status intents query that record without consumption.
+3. Interpret the result's mode. For `ship_dry_run`, `cleanup_dry_run`, `install_dry_run`, or `status`, show the report and stop. For `route_question`, answer from routing.md and execute nothing; for `route_intent`, record the fixed lane/playbook in the ticket record. `ship` is the read-only report for a bare invocation; follow [ship the current changes](delivery.md#ship-the-current-changes); `natural` follows the natural-language configuration/delivery path. `settings`/`config` report the helper result. `task_override_intent`/`next_override_intent` update only the coordinator task record when `record=true`; status intents query that record without consumption.
 
 The JSON bridge rejects duplicate/unknown keys and embedded host-context flags. Tokenization uses `shlex` without shell evaluation. A direct backend call can use literal argv and private `--client`, `--project`, and `--user-config` options; these context options are not the daily skill interface. Outside Git, a project write needs an explicit authorized project path; it never falls back to a personal save.
 

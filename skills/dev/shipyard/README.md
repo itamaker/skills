@@ -142,6 +142,9 @@ blinded, or revert.
 
 | Need | Start with |
 | :--- | :--- |
+| Ask which setup fits a task | `/shipyard --route "<task>"` |
+| Fix the lane or playbook | `/shipyard --lane high-risk --playbook bug-fix` |
+| Read-only project state | `/shipyard --status` |
 | Inspect active model settings | `/shipyard --config` |
 | See the current run | `/shipyard web` for a local view or a static cloud snapshot |
 | Preview optional client roles | `/shipyard --preview-role-setup` for the active client; separate from project init |

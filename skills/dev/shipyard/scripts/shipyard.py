@@ -50,6 +50,14 @@ def parser():
                           help='Preview delivery when used alone, or preview a supported operation')
     everyday.add_argument('--config', action=Once, nargs=0, default=False,
                           help='Show active stage settings and their sources without changing them')
+    everyday.add_argument('--status', action=Once, nargs=0, default=False,
+                          help='Read-only project state: profile, verify guide, branch, dirty files')
+    everyday.add_argument('--route', action=Once, metavar='TASK',
+                          help='Ask which lane, playbook, and roles fit a task; executes nothing')
+    everyday.add_argument('--lane', action=Once, choices=('fast', 'standard', 'high-risk'),
+                          help='Fix the lane for this task instead of inferring it')
+    everyday.add_argument('--playbook', action=Once, metavar='NAME',
+                          help='Fix the playbook for this task (see references/playbooks)')
 
     models = result.add_argument_group('Advanced: models and scope')
     for target, (stage, role) in TARGETS.items():
@@ -276,6 +284,43 @@ def mcp(argv, cwd=None, module=None):
             **module.save(scope, values, apply=not args.preview, **context)}
 
 
+LANES = ('fast', 'standard', 'high-risk')
+
+
+def playbook_names():
+    directory = Path(__file__).resolve().parents[1] / 'references' / 'playbooks'
+    return sorted(path.stem for path in directory.glob('*.md') if path.stem != 'README')
+
+
+def route_intent(args):
+    if args.playbook is not None and args.playbook not in playbook_names():
+        raise CommandError(
+            f"Unknown playbook: {args.playbook}. Choose one of: {', '.join(playbook_names())}")
+    return {'mode': 'route_intent', 'record': True,
+            'lane': args.lane, 'playbook': args.playbook,
+            'note': 'Record the fixed lane/playbook in the ticket record; it applies to this '
+                    'task only and saves no setting. A fixed lane still pays its gates.'}
+
+
+def status(args, cwd):
+    start = Path(args.project or cwd or Path.cwd())
+    top = subprocess.run(['git', '-C', str(start), 'rev-parse', '--show-toplevel'],
+                         capture_output=True, text=True)
+    project = Path(top.stdout.strip()) if top.returncode == 0 else start
+    state = {'mode': 'status', 'project': str(project),
+             'profile': (project / '.shipyard/project.json').is_file(),
+             'verify_guide': (project / '.shipyard/verify.md').is_file(),
+             'branch': None, 'dirty_files': None}
+    if top.returncode == 0:
+        branch = subprocess.run(['git', '-C', str(project), 'branch', '--show-current'],
+                                capture_output=True, text=True)
+        state['branch'] = branch.stdout.strip() or None
+        dirty = subprocess.run(['git', '-C', str(project), 'status', '--porcelain'],
+                               capture_output=True, text=True)
+        state['dirty_files'] = len(dirty.stdout.splitlines()) if dirty.returncode == 0 else None
+    return state
+
+
 def assignment(value):
     if value == 'auto':
         return {'tier': 'auto'}
@@ -329,6 +374,24 @@ def handle(argv, *, backend=None, cwd=None, input_text=None):
         return ship(args.project or cwd, dry_run=True)
     if args.cleanup or args.preview_role_setup:
         return operation_preview(args, cwd, options, host_only)
+    if args.status or args.route is not None or args.lane or args.playbook:
+        chosen = [name for name, present in
+                  (('--status', args.status), ('--route', args.route is not None),
+                   ('--lane/--playbook', bool(args.lane or args.playbook))) if present]
+        if len(chosen) > 1:
+            raise CommandError(f"Choose one of --status, --route, or --lane/--playbook; got {' and '.join(chosen)}")
+        allowed = host_only | {'--status', '--route', '--lane', '--playbook'}
+        if options - allowed:
+            raise CommandError('--status, --route, --lane, and --playbook take no other options')
+        if args.status:
+            return status(args, cwd)
+        if args.route is not None:
+            if not args.route.strip():
+                raise CommandError('--route needs the task text')
+            return {'mode': 'route_question', 'record': False, 'task': args.route,
+                    'note': 'Answer from references/routing.md: lane, playbook, roles, and '
+                            'model tiers. A route question executes nothing.'}
+        return route_intent(args)
     if public_options & {'--repo', '--pr', '--remote', '--released', '--clients', '--tier'}:
         raise CommandError('Operation options require --cleanup or --preview-role-setup')
     if args.init:
