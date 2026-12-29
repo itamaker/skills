@@ -237,3 +237,29 @@ class SnapshotAndCommandTests(Project):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PlaybookPanelElapsedTests(Project):
+    def test_ticket_playbook_and_step_panel_fold(self):
+        run_log.emit(self.project, [
+            {'kind': 'ticket', 'round': 'R1', 'ticket': 'T1', 'status': 'running',
+             'lane': 'high-risk', 'playbook': 'bug-fix', 'title': 'Crash'},
+            {'kind': 'step', 'round': 'R1', 'ticket': 'T1', 'role': 'code-advisor',
+             'status': 'running', 'ts': '2026-01-01T00:00:00Z'},
+            {'kind': 'step', 'round': 'R1', 'ticket': 'T1', 'role': 'code-advisor',
+             'status': 'passed', 'model': 'opus', 'ts': '2026-01-01T00:05:00Z'},
+            {'kind': 'step', 'round': 'R1', 'ticket': 'T1', 'role': 'code-advisor',
+             'status': 'failed', 'model': 'sonnet', 'ts': '2026-01-01T00:06:00Z'},
+        ])
+        ticket = run_log.state(self.project)['tickets']['R1/T1']
+        self.assertEqual(ticket['playbook'], 'bug-fix')
+        step = ticket['steps']['code-advisor']
+        self.assertEqual(step['started'], '2026-01-01T00:00:00Z')
+        self.assertEqual(step['ended'], '2026-01-01T00:06:00Z')
+        self.assertEqual([(m['model'], m['status']) for m in step['panel']],
+                         [('opus', 'passed'), ('sonnet', 'failed')])
+
+    def test_unknown_playbook_is_rejected(self):
+        with self.assertRaises(ValueError):
+            run_log.emit(self.project, {'kind': 'ticket', 'round': 'R1', 'ticket': 'T1',
+                                        'status': 'running', 'playbook': 'nope'})

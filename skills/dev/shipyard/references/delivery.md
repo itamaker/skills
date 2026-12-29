@@ -1,5 +1,10 @@
 # Delivery and merged branches
 
+
+Commit messages, PR titles and bodies, and delivery reports follow
+[writing.md](writing.md); the evidence rules below decide what they
+may claim.
+
 ## Publish and merge
 
 Inspect the exact diff/staged files for credentials, private data, and unrelated changes. Use an available privacy-preserving commit identity without changing global Git identity. Push only the assigned branch without force and create/update its Draft PR when remote delivery is authorized, selected checks pass, and applicable review is complete. Include requirement, changed behavior, revision-specific checks, and remaining work. A Draft PR is a checkpoint, not acceptance.

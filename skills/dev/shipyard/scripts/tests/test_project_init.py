@@ -67,6 +67,24 @@ class ProjectInitTests(unittest.TestCase):
         self.assertEqual(stamp, self.profile.stat().st_mtime_ns)
         self.assertFalse((self.repo / 'MUST_NOT_RUN').exists())
 
+    def test_verify_guide_is_created_once_and_never_overwritten(self):
+        guide = self.repo / '.shipyard/verify.md'
+        preview = self.result('--init', '--dry-run')
+        self.assertEqual(preview['verify_guide'],
+                         {'path': '.shipyard/verify.md', 'status': 'would_create'})
+        self.assertFalse(guide.exists())
+        out = self.result('--init')
+        self.assertEqual(out['verify_guide']['status'], 'created')
+        text = guide.read_text()
+        self.assertIn('`pnpm run test`', text)
+        self.assertIn('`src/main.ts`', text)
+        self.assertIn('`.github/workflows/check.yml`', text)
+        self.assertNotIn('MUST_NOT_RUN', text)
+        guide.write_text('Team-edited verification notes.\n')
+        out = self.result('--init')
+        self.assertEqual(out['verify_guide']['status'], 'exists')
+        self.assertEqual(guide.read_text(), 'Team-edited verification notes.\n')
+
     def test_refresh_changes_discovery_but_preserves_manual_sections(self):
         self.result('--init')
         profile = json.loads(self.profile.read_text())

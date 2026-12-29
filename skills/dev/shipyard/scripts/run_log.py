@@ -31,6 +31,11 @@ for _stage, _role in REGISTRY['TARGETS'].values():
     ROLE_STAGE.setdefault(_role, _stage)
 
 LANES = ('fast', 'standard', 'high-risk')
+
+
+def playbooks():
+    directory = Path(__file__).resolve().parents[1] / 'references' / 'playbooks'
+    return sorted(path.stem for path in directory.glob('*.md') if path.stem != 'README')
 # Gates a lane requires (SKILL.md#lanes). The page cannot skip these.
 REQUIRED = {
     'fast': ('chief-of-staff',),
@@ -45,8 +50,8 @@ STATUS = {
 }
 FIELDS = {
     'round': {'kind', 'round', 'status', 'title', 'note', 'ts'},
-    'ticket': {'kind', 'round', 'ticket', 'status', 'lane', 'title', 'note', 'pr', 'ts'},
-    'step': {'kind', 'round', 'ticket', 'role', 'stage', 'status', 'note', 'pr', 'ts'},
+    'ticket': {'kind', 'round', 'ticket', 'status', 'lane', 'playbook', 'title', 'note', 'pr', 'ts'},
+    'step': {'kind', 'round', 'ticket', 'role', 'stage', 'status', 'model', 'note', 'pr', 'ts'},
     'command': {'kind', 'id', 'status', 'note', 'ts'},
 }
 REQUIRED_FIELDS = {
@@ -93,6 +98,8 @@ def validate(event):
         raise ValueError(f'{kind} status must be one of {STATUS[kind]}')
     if kind == 'ticket' and 'lane' in clean and clean['lane'] not in LANES:
         raise ValueError(f'lane must be one of {LANES}')
+    if kind == 'ticket' and 'playbook' in clean and clean['playbook'] not in playbooks():
+        raise ValueError(f"playbook must be one of {playbooks()}")
     if kind == 'step':
         role = clean['role'].replace('_', '-')
         if role not in ROLES:
@@ -190,12 +197,19 @@ def fold(events, commands=()):
         ticket = tickets[key]
         ticket['order'] = order
         if kind == 'ticket':
-            ticket.update({name: event[name] for name in ('status', 'lane', 'title', 'note', 'pr', 'ts') if name in event})
+            ticket.update({name: event[name] for name in ('status', 'lane', 'playbook', 'title', 'note', 'pr', 'ts') if name in event})
         else:
-            step = ticket['steps'].setdefault(event['role'], {'role': event['role'], 'runs': 0})
+            step = ticket['steps'].setdefault(event['role'], {'role': event['role'], 'runs': 0, 'panel': []})
             if event['status'] == 'running':
                 step['runs'] += 1
-            step.update({name: event[name] for name in ('stage', 'status', 'note', 'pr', 'ts') if name in event})
+                step['started'] = event['ts']
+                step.pop('ended', None)
+            elif event['status'] in ('passed', 'failed', 'blocked', 'skipped'):
+                step['ended'] = event['ts']
+                if 'model' in event:
+                    step['panel'].append({'model': event['model'], 'status': event['status'],
+                                           'ts': event['ts']})
+            step.update({name: event[name] for name in ('stage', 'status', 'model', 'note', 'pr', 'ts') if name in event})
             ticket['ts'] = event['ts']
             if ticket['status'] == 'queued':
                 ticket['status'] = 'running'

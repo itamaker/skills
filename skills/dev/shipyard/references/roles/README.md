@@ -16,6 +16,7 @@ All fields are required unless marked optional. Write `none` where a field expli
 Role: <role ID>
 Ticket: <ticket ID or none>
 Lane: <fast | standard | high-risk>
+Playbook: <playbook name or none> (optional)
 Objective: <one sentence describing the outcome>
 Source: <user instruction, ticket, or requirement>
 Repository / base / branch / worktree: <exact values; mark inapplicable fields explicitly>
@@ -26,6 +27,8 @@ Report to: <coordinator>
 Project rules (optional): <relevant paths or excerpts; the role still verifies applicable rules>
 Profile (optional): <selected profile ID and path; use the bundled default if none was selected>
 ```
+
+The brief's acceptance criteria are the whole bar. A role adds no check, gate, review round, or sign-off above them, and does not put questions to the user directly: a choice the role can reverse, it makes and reports; a choice it cannot, it returns as `needs-decision` with the options and its recommendation. Blocking is for a failing check at the candidate revision or a defect a user would hit; a pre-existing problem outside the ticket is reported in one line, not held against the candidate.
 
 For a non-Git artifact, give its stable identifier and location instead of Git fields. When [MCP guidance](../mcp.md) is on, a brief may add `Tools:` and `If missing:`; with it off, these fields are absent.
 

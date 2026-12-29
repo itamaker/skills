@@ -14,6 +14,11 @@ Publication and installation are managed by the skills repository. Native role s
 
 ## Install at session start instead of vendoring
 
+The bundled Claude and Codex role assets are generated from one
+canonical source (`assets/role-assets.json` via
+`scripts/generate_role_assets.py`); edit the source and regenerate, and
+the test suite fails on drift. Never hand-edit one client's copy.
+
 Cloud sessions read skills from the repository's `.claude/skills`. Rather than committing a copy there, install the latest release when each cloud session starts, so the repository never holds a copy that drifts. In `.claude/settings.json`:
 
 ```json

@@ -1,6 +1,6 @@
 # Live flow chart (`/shipyard web`)
 
-`/shipyard web` opens a page that draws the run as it happens: one column per stage (coordinate, plan, design, implement, review, verify, CI, deliver), one node per role, a tab per ticket, and the current step pulsing. The user can click a node to see its status, runs, note, PR and scorecard, and send the coordinator a command: skip a stage, re-run a role, deliver now, pause or resume the round, or a short message.
+`/shipyard web` opens a page that draws the run as it happens: one column per stage (coordinate, plan, design, implement, review, verify, CI, deliver), one node per role, a tab per ticket showing its lane and playbook, and the current step pulsing. The user can click a node to see its status, runs, note, PR and scorecard, and send the coordinator a command: skip a stage, re-run a role, deliver now, pause or resume the round, or a short message.
 
 The page only reads files and queues clicks. The coordinator stays in charge: it writes the run log, and it answers each queued command before its next dispatch.
 
@@ -24,11 +24,11 @@ Keep the heredoc delimiter quoted (`'EOF'`) so nothing in it is expanded. One ev
 | Kind | Fields (required in bold) | Status values |
 | --- | --- | --- |
 | `round` | **round**, **status**, title, note | `running`, `paused`, `waiting-user`, `blocked`, `done` |
-| `ticket` | **round**, **ticket**, **status**, lane (`fast`, `standard`, `high-risk`), title, note, pr | `queued`, `running`, `waiting-user`, `blocked`, `done`, `dropped` |
-| `step` | **round**, **ticket**, **role**, **status**, stage, note, pr | `queued`, `running`, `passed`, `failed`, `blocked`, `skipped` |
+| `ticket` | **round**, **ticket**, **status**, lane (`fast`, `standard`, `high-risk`), playbook (a name from `references/playbooks/`), title, note, pr | `queued`, `running`, `waiting-user`, `blocked`, `done`, `dropped` |
+| `step` | **round**, **ticket**, **role**, **status**, stage, model, note, pr | `queued`, `running`, `passed`, `failed`, `blocked`, `skipped` |
 | `command` | **id**, **status**, note | `applied`, `refused` |
 
-`stage` defaults from the role; set `"stage": "review"` for a `visual-advisor` review (its default is design). `pr` is an https link or a number. Text fields stop at 500 characters: a one-line note, not logs. `ts` is filled in. Write titles and notes in your own words; never put secrets, tokens or customer data in them.
+`model` names the model that ran the step; on a review panel each member's terminal step event carries its model, and the page lists the panel with each verdict. Step start and end times fold into an elapsed display. `stage` defaults from the role; set `"stage": "review"` for a `visual-advisor` review (its default is design). `pr` is an https link or a number. Text fields stop at 500 characters: a one-line note, not logs. `ts` is filled in. Write titles and notes in your own words; never put secrets, tokens or customer data in them.
 
 The first write creates `.shipyard/.gitignore` so the run log, the command queue and snapshots never ship with a bare `/shipyard`. `run_log.py --state` prints what the page draws; `--pending` prints only the unanswered commands.
 
