@@ -24,6 +24,13 @@ skill/configuration is not an unattended runner.
 | `ci-worker` | A spawned subagent used only for scoped pipeline/infrastructure failures, not as a watcher of healthy deterministic jobs. |
 | `deliver-worker` | A spawned subagent used only for an authorized delegated delivery operation. |
 
+The routing commands map to conversation, not flags: a route question
+is answered from [routing.md](routing.md) without executing; a fixed
+lane or playbook is recorded in the ticket record and copied into each
+brief; project status is read from `.shipyard/` and the working tree.
+The web page's ticket events carry the same lane and playbook fields on
+every host.
+
 Role names are the canonical hyphenated names in
 `scripts/stage_registry.py`. There are no permanent background workers:
 a role exists only for the duration of its spawned subagent session.

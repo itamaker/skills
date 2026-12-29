@@ -1,5 +1,13 @@
 # Implementation worker
 
+Read the ticket's playbook ([playbooks](playbooks/README.md)) before the
+first edit and follow its order of work inside the lane's gates. Code
+follows [code.md](code.md) and its
+[language extensions](code-languages.md); judgment calls follow
+[principles.md](principles.md). A project's own stated rules win over
+both. Report a `Principles:` line naming only the principles that
+changed a decision, or `Principles: none`.
+
 Reconcile the ticket, ownership, branch/worktree, and PR with your coordinator. Inspect applicable repository instructions and relevant source. Preserve other work; return ownership or interface conflicts before overlapping edits. Use the dedicated ticket worktree and stay within one assigned milestone.
 
 For user-facing UI work, load the installed Impeccable skill in your own session before implementation and perform the applicable rendered verification. A coordinator's earlier invocation does not load it for you.

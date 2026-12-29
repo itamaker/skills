@@ -39,6 +39,8 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: v
 .lane { font-size: 11px; padding: 1px 6px; border-radius: 6px; margin-left: 4px; background: var(--line); }
 .lane.high-risk { background: var(--fail); color: #fff; }
 .lane.fast { background: var(--pass); color: #fff; }
+.playbook { font-size: 11px; padding: 1px 6px; border-radius: 6px; margin-left: 4px; border: 1px solid var(--accent); color: var(--accent); }
+select { font: inherit; color: inherit; background: var(--faint); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; margin-bottom: 8px; }
 .chart { overflow-x: auto; }
 svg { display: block; min-width: 760px; width: 100%; height: auto; }
 svg text { fill: var(--ink); font-size: 12px; }
@@ -102,7 +104,9 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); bo
       <div class="actions" style="margin-top:8px"><button id="send-note" type="button"></button></div>
     </div>
     <div><h2 id="t-commands"></h2><ol class="feed" id="commands"></ol></div>
-    <div><h2 id="t-feed"></h2><ol class="feed" id="feed"></ol></div>
+    <div><h2 id="t-feed"></h2>
+      <select id="feed-filter" aria-label="Filter events"></select>
+      <ol class="feed" id="feed"></ol></div>
   </aside>
 </main>
 <div class="toast" id="toast"></div>
@@ -116,7 +120,8 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); bo
     tickets: '工单', detail: '角色', note: '发给协调者', commands: '你的操作', feed: '最近事件',
     pause: '暂停', resume: '继续', send: '发送', skip: '跳过此阶段', rerun: '重新运行',
     deliver: '直接交付', required: '必需关卡', optional: '可选', stage: '阶段', status: '状态',
-    runs: '运行次数', lane: '风险档', score: '评分', pr: 'PR', noteLabel: '说明',
+    runs: '运行次数', lane: '风险档', score: '评分', pr: 'PR', noteLabel: '说明', playbook: 'Playbook', elapsed: '耗时', model: '模型', panel: '评审 panel',
+    filterAll: '全部事件', filterAttention: '只看需注意（失败/受阻/等你）',
     none: '还没有 shipyard 运行记录。协调者开始一轮后这里会实时更新。',
     pick: '点一个角色看详情和操作。', paused: '已暂停：协调者在当前角色返回后不再派发。',
     pending: '等待协调者处理', applied: '已执行', refused: '被拒绝',
@@ -134,7 +139,8 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); bo
     tickets: 'Tickets', detail: 'Role', note: 'Message the coordinator', commands: 'Your actions', feed: 'Recent events',
     pause: 'Pause', resume: 'Resume', send: 'Send', skip: 'Skip this stage', rerun: 'Re-run',
     deliver: 'Deliver now', required: 'Required gate', optional: 'Optional', stage: 'Stage', status: 'Status',
-    runs: 'Runs', lane: 'Lane', score: 'Score', pr: 'PR', noteLabel: 'Note',
+    runs: 'Runs', lane: 'Lane', score: 'Score', pr: 'PR', noteLabel: 'Note', playbook: 'Playbook', elapsed: 'Elapsed', model: 'Model', panel: 'Review panel',
+    filterAll: 'All events', filterAttention: 'Needs attention only (failed/blocked/waiting)',
     none: 'No Shipyard run recorded yet. This page updates as soon as the coordinator starts a round.',
     pick: 'Click a role to see its details and actions.', paused: 'Paused: the coordinator dispatches nothing new after the current role returns.',
     pending: 'waiting for the coordinator', applied: 'applied', refused: 'refused',
@@ -172,9 +178,22 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); bo
   function clock(ts) { if (!ts) return ''; var d = new Date(ts); return isNaN(d) ? ts : d.toLocaleTimeString(); }
   function toast(text) { var t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 3200); }
   function safeLink(pr) { return /^https:\/\//.test(pr) ? pr : null; }
+  function elapsed(step) {
+    if (!step || !step.started) return '';
+    var start = new Date(step.started), end = step.ended ? new Date(step.ended) : new Date();
+    if (isNaN(start) || isNaN(end)) return '';
+    var secs = Math.max(0, Math.round((end - start) / 1000));
+    if (secs < 60) return secs + 's';
+    if (secs < 3600) return Math.floor(secs / 60) + 'm ' + (secs % 60) + 's';
+    return Math.floor(secs / 3600) + 'h ' + Math.floor((secs % 3600) / 60) + 'm';
+  }
 
   ['tickets', 'note', 'commands', 'feed'].forEach(function (k) { $('t-' + k).textContent = T[k]; });
   $('send-note').textContent = T.send;
+  var filter = $('feed-filter');
+  filter.appendChild(el('option', { value: 'all' }, T.filterAll));
+  filter.appendChild(el('option', { value: 'attention' }, T.filterAttention));
+  filter.onchange = drawFeeds;
   $('note').placeholder = live ? '' : T.readOnly;
 
   function send(command) {
@@ -208,6 +227,7 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); bo
       var chip = el('button', { type: 'button', 'class': 'chip' + (key === chosenTicket ? ' on' : ''), title: t.title || '' });
       chip.appendChild(document.createTextNode(t.ticket + (t.title ? ' · ' + t.title : '') + ' · ' + st(t.status)));
       chip.appendChild(el('span', { 'class': 'lane ' + t.lane }, T.lanes[t.lane] || t.lane));
+      if (t.playbook) chip.appendChild(el('span', { 'class': 'playbook' }, t.playbook));
       chip.onclick = function () { chosenTicket = key; chosenRole = null; draw(); };
       box.appendChild(chip);
     });
@@ -280,6 +300,7 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); bo
     box.appendChild(el('h2', {}, ticket.ticket + (ticket.title ? ' · ' + ticket.title : '')));
     var dl = el('dl');
     row(dl, T.lane, T.lanes[ticket.lane] || ticket.lane);
+    row(dl, T.playbook, ticket.playbook);
     row(dl, T.status, st(ticket.status));
     row(dl, T.pr, ticket.pr, ticket.pr && safeLink(ticket.pr));
     row(dl, T.noteLabel, ticket.note);
@@ -299,6 +320,11 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); bo
     row(dl2, T.stage, T.stages[step.stage || state.roles[chosenRole]]);
     row(dl2, T.status, step.status ? st(step.status) : (ticket.required.indexOf(chosenRole) >= 0 ? T.required : T.optional));
     row(dl2, T.runs, step.runs ? String(step.runs) : '');
+    row(dl2, T.elapsed, elapsed(step));
+    row(dl2, T.model, step.model);
+    if (step.panel && step.panel.length > 1) {
+      row(dl2, T.panel, step.panel.map(function (m) { return m.model + ' ' + st(m.status); }).join(' · '));
+    }
     row(dl2, T.pr, step.pr, step.pr && safeLink(step.pr));
     row(dl2, T.noteLabel, step.note);
     var score = (state.scores || {})[chosenRole];
@@ -336,7 +362,10 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); bo
       var li = el('li'); li.appendChild(el('time', {}, clock(p[0].ts))); li.appendChild(document.createTextNode(describe(p[0]) + ' — ' + p[1])); list.appendChild(li);
     });
     var feed = $('feed'); clear(feed);
-    (state.recent || []).slice().reverse().forEach(function (e) {
+    var attentionOnly = $('feed-filter').value === 'attention';
+    (state.recent || []).slice().reverse().filter(function (e) {
+      return !attentionOnly || ['failed', 'blocked', 'waiting-user'].indexOf(e.status) >= 0;
+    }).forEach(function (e) {
       var text = e.kind === 'round' ? T.round + ' ' + e.round + ' ' + st(e.status)
         : e.kind === 'ticket' ? e.ticket + ' ' + st(e.status) + (e.lane ? ' (' + (T.lanes[e.lane] || e.lane) + ')' : '')
         : e.kind === 'step' ? e.ticket + ' · ' + e.role + ' ' + st(e.status)
@@ -370,6 +399,10 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); bo
 
   setConn(live);
   draw();
+  setInterval(function () {
+    var t = ticketOf();
+    if (t && Object.keys(t.steps).some(function (r) { return t.steps[r].status === 'running'; })) drawDetail();
+  }, 15000);
   if (live) {
     if (window.EventSource) {
       var source = new EventSource('/events');

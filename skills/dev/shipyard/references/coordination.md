@@ -41,6 +41,9 @@ Workers return evidence and release their slot before waiting on review when pos
 
 PM (or CoS without a PM) accepts each criterion with revision-specific evidence and distinguishes passed, failed, and unverified. CoS checks integration before final delivery. For authentication, payments, destructive migrations, or critical user journeys, assign independent functional verification to a new `verify-worker` invocation (or independent CoS/PM verification); an author's self-test is not independent verification. Use `ci-worker` only for scoped pipeline/infrastructure failures and `deliver-worker` only for an authorized delegated delivery operation. These available roles are not permanent background workers.
 
+Several independent PRs at once follow the
+[autopilot playbook](playbooks/autopilot.md): one owner per PR, a fresh
+independent verdict per head, landing only inside the delivery policy.
 Continue already approved ready work within the budget. Preserve blocked work and proceed with independent work. A skill/configuration is not an unattended runner: verify the actual session/scheduler and access before claiming continuous execution.
 
 ## Continuous rounds
