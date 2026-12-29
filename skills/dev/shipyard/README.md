@@ -61,6 +61,6 @@ Per-stage models, personal profiles, and MCP are optional. The defaults work wit
 - [Commands and configuration](references/commands.md)
 - [Role responsibilities](references/roles/README.md)
 - [Verification and CI](references/verification.md)
-- [Playbooks by task type](references/playbooks/README.md) and [engineering principles](references/principles.md)
+- [Playbooks by task type](references/playbooks/README.md), [engineering principles](references/principles.md), and [code standards](references/code.md)
 - [Delivery, merge policy, and branch cleanup](references/delivery.md)
 - [Client setup](references/clients.md)

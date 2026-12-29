@@ -38,15 +38,26 @@ class PlaybooksPrinciplesTests(unittest.TestCase):
         self.assertIn('(../principles.md)', worker)
         advisor = (REFERENCES / 'roles/code-advisor.md').read_text()
         self.assertIn('(../principles.md)', advisor)
+        self.assertIn('(../code.md)', advisor)
+        self.assertIn('(../code.md)', worker)
+        self.assertIn('(references/code.md)', skill)
 
     def test_principles_state_they_add_no_gates(self):
         text = (REFERENCES / 'principles.md').read_text()
         self.assertIn('never adds a check', text)
         self.assertGreaterEqual(text.count('Trigger:'), 8)
 
+    def test_code_standards_are_numbered_and_subordinate(self):
+        text = (REFERENCES / 'code.md').read_text()
+        rules = re.findall(r'\*\*C(\d+)\.', text)
+        self.assertEqual([int(n) for n in rules],
+                         list(range(1, len(rules) + 1)))
+        self.assertGreaterEqual(len(rules), 12)
+        self.assertIn("project's own", text)
+
     def test_relative_links_resolve(self):
         files = [SKILL / 'SKILL.md', REFERENCES / 'principles.md',
-                 PLAYBOOKS / 'README.md']
+                 REFERENCES / 'code.md', PLAYBOOKS / 'README.md']
         files += [PLAYBOOKS / f'{name}.md' for name in EXPECTED]
         for path in files:
             for target in links(path.read_text()):
