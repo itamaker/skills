@@ -51,7 +51,8 @@ A round ends only when its tickets are done, blocked on something only the user 
 - **Model choice:** read [models.md](references/models.md) before starting a subagent only when the subagent tool accepts a model or effort, or the user names a model, tier or effort. Otherwise dispatch with the host's default and keep no model record.
 - **Implementation worker:** read [implementation.md](references/implementation.md) and [code.md](references/code.md) before the first edit; Shipyard governs how code is written, and a project's own stated rules win over the defaults there. Run only tests and checks related to the ticket's behavior and affected dependencies; the full suite runs only where [verification.md](references/verification.md#what-runs-before-a-merge) places it.
 - **Advisor:** answer the bounded question using current evidence. Remain read-only, return actionable findings, and finish without spawning helpers. Read [verification.md](references/verification.md) only when test/acceptance policy is the question.
-- **Merge / deploy / cleanup:** read [delivery.md](references/delivery.md) before publishing, merging, deploying, or deleting a task branch.
+- **Merge / deploy / cleanup:** read [delivery.md](references/delivery.md) before publishing, merging, deploying, or deleting a task branch. Commit messages, PR bodies, and reports follow [writing.md](references/writing.md).
+- **Routing question:** when the user asks which setup fits a task, answer from [routing.md](references/routing.md): lane, playbook, roles, checks, and one ready-to-use instruction.
 - **Round close:** record each role's outcomes in the [role scorecard](references/scorecard.md) and act on its report before the lessons harvest; a fast-lane-only round has nothing to score.
 
 ## Rarely needed
