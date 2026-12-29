@@ -18,6 +18,8 @@ Before dispatching a ticket, check open PRs and recently pushed branches, includ
 
 Choose independently reviewable behavior slices, usually 30–90 minutes of active work. Each has acceptance, dependencies, a reviewer, and a checkpoint. When remote delivery is authorized, publish a Draft PR at the first meaningful verified slice after applicable reviews; update the same PR at later verified checkpoints. After 60 minutes without a publishable checkpoint, return diff, checks, blocker, and next slice; do not make empty commits to satisfy a timer.
 
+Fan-out work (one question, many slices: an audit across packages, a sweep across call sites) dispatches one worker per slice with identical result fields, and the coordinator merges the returns into one report before acting on any of them. A slice that returns late or not at all is named as a coverage gap in the report; silence is never read as a clean result.
+
 Track `draft -> ready -> running -> review -> done`, with `blocked` and its reason available from active states. Under a [delivery policy](delivery.md#standing-delivery-policy) that deploys, `done` also requires the deploy confirmation in [delivery.md](delivery.md#deploy-and-confirm). Merge dependent PRs across repositories in dependency order, each after its prerequisites are confirmed. An early Draft PR leaves the ticket running. Review starts when all of that ticket's planned work and evidence are ready; done requires acceptance and the authorized delivery outcome. Each ticket moves on its own: review, accept and deliver it as soon as it is ready, without waiting for the other tickets of the round, unless it depends on one of them. Checkpoint revision, worktree, branch, PR, checks, findings, and next action before interruption.
 
 ## Reviews and acceptance
@@ -28,6 +30,12 @@ The change's lane (see the skill's Lanes section) decides which gates apply. Wit
 - Impeccable before each agent's UI implementation; independent visual advice after design direction and rendered implementation when visual judgment is material.
 - Code review after relevant checks and before consequential PR publication/updates.
 - A focused advisor when targeted investigation leaves a consequential failure unresolved.
+
+### Review panel
+
+High-risk changes replace the single code review with a panel: up to three `code-advisor` seats on different models where the host allows model choice, each briefed with the same candidate, contracts, and focus, none seeing the others' findings. Where the host offers one model only, seats differ by focus instead (correctness, security boundary, operability) and the ticket records that diversity was limited.
+
+The coordinator merges the seats' findings, deduplicates by trigger, and keeps only findings backed by a checkable consequence: a failing check, a reproduced trigger, or a cited contract the diff breaks. A finding no seat can evidence is recorded as a suggestion, not a blocker. Disagreement between seats is resolved by running the discriminating check, not by vote. The panel's verdict follows the code-advisor result format, with each finding attributed to its seat.
 
 Workers return evidence and release their slot before waiting on review when possible. Reuse a review only when the question and covered evidence remain unchanged. Record why a gate was skipped instead of consulting every advisor by default.
 
@@ -54,4 +62,4 @@ If the host limits you to one push branch, keep each ticket in its own commits a
 
 ## Round close: lessons harvest
 
-Before marking a round done, the coordinator records the round's outcomes in the [role scorecard](scorecard.md) and acts on its report. Then it runs a lessons harvest, including each scorecard trigger as a candidate, from the round's own artifacts — worker final reports, advisor verdicts (especially CONDITIONAL blockers), test logs, failures, and stalls. For each candidate, state the trigger, the general pattern, and what to do instead; candidates that are project-specific are dropped on the spot, not filed. The coordinator owns merging accepted lessons into the per-role files in [lessons.md](lessons.md), assigning each new lesson its stable id and added date; only the coordinator writes those files. Append the harvest to the round's own record: lessons added, lessons retired, and candidates dropped as project-specific.
+Before marking a round done, the coordinator records the round's outcomes in the [role scorecard](scorecard.md) and acts on its report. Then it runs a lessons harvest, including each scorecard trigger as a candidate, from the round's own artifacts — worker final reports, advisor verdicts (especially CONDITIONAL blockers), test logs, failures, and stalls. For each candidate, state the trigger, the general pattern, and what to do instead; candidates that are project-specific are dropped on the spot, not filed. The coordinator owns merging accepted lessons into the per-role files in [lessons.md](lessons.md), assigning each new lesson its stable id and added date; only the coordinator writes those files. Append the harvest to the round's own record: lessons added, lessons retired, and candidates dropped as project-specific. A correction that has now appeared in two rounds is not filed as prose again: the harvest produces a structural change instead (a lint, a type, a script check, a contract field, or a code-standard rule), or records why none of those can carry it.

@@ -29,7 +29,7 @@ Ceremony is paid per change, so match it to the risk:
 
 - **Fast:** one repository, no shared interface, data model, migration, auth, payment or security surface, and a small reviewable diff (copy, styling, a contained bug fix, a config value). The coordinator does it directly: run the related checks, read its own diff once, then deliver under the policy. No worker, advisor or ticket record.
 - **Standard:** everything else that is not high risk. Workers as needed, one code review after the related checks pass.
-- **High risk:** auth, payments, destructive or shared-data migrations, security boundaries, shared contracts across repositories, critical user journeys. Architecture review before the consequential decision, code review, and independent verification by a fresh `verify-worker`.
+- **High risk:** auth, payments, destructive or shared-data migrations, security boundaries, shared contracts across repositories, critical user journeys. Architecture review before the consequential decision, a [review panel](references/coordination.md#review-panel) instead of a single code review, and independent verification by a fresh `verify-worker`.
 
 When unsure between two lanes, take the stricter one. A change that grows past its lane moves up.
 

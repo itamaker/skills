@@ -23,6 +23,7 @@ force a fit, and do not invent a playbook mid-round.
 | [Refactoring](refactoring.md) | Restructuring code while its observable behavior stays put. |
 | [Investigation](investigation.md) | Answering a question about the system without changing it. |
 | [Session handoff](session-handoff.md) | Pausing in-flight work cleanly, or resuming another agent's. |
+| [Bakeoff](bakeoff.md) | A contested approach: parallel attempts against one bar, keep the best parts. |
 
 ## Rules every playbook inherits
 

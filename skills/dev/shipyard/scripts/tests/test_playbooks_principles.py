@@ -9,7 +9,7 @@ SKILL = Path(__file__).resolve().parents[2]
 REFERENCES = SKILL / 'references'
 PLAYBOOKS = REFERENCES / 'playbooks'
 EXPECTED = ('bug-fix', 'perf', 'feature', 'refactoring', 'investigation',
-            'session-handoff')
+            'session-handoff', 'bakeoff')
 
 
 def links(text):
@@ -46,6 +46,17 @@ class PlaybooksPrinciplesTests(unittest.TestCase):
         text = (REFERENCES / 'principles.md').read_text()
         self.assertIn('never adds a check', text)
         self.assertGreaterEqual(text.count('Trigger:'), 8)
+
+    def test_panel_ceiling_and_patch_id_are_wired(self):
+        coordination = (REFERENCES / 'coordination.md').read_text()
+        self.assertIn('### Review panel', coordination)
+        self.assertIn('coverage gap', coordination)
+        brief = (REFERENCES / 'roles/README.md').read_text()
+        self.assertIn('are the whole bar', brief)
+        verification = (REFERENCES / 'verification.md').read_text()
+        self.assertIn('git patch-id', verification)
+        skill = (SKILL / 'SKILL.md').read_text()
+        self.assertIn('review panel', skill)
 
     def test_code_standards_are_numbered_and_subordinate(self):
         text = (REFERENCES / 'code.md').read_text()

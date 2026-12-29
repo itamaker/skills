@@ -10,7 +10,7 @@
 
 ## What runs before a merge
 
-The default before merging and deploying to a non-production target (dev, staging, a preview) is the **affected set**: tests covering the changed and added code, the direct consumers of any changed shared interface, and the build, typecheck and lint for the touched packages. A ready PR runs it; a new head invalidates previous head evidence. A merge queue may produce a different integration candidate that must pass its checks too.
+The default before merging and deploying to a non-production target (dev, staging, a preview) is the **affected set**: tests covering the changed and added code, the direct consumers of any changed shared interface, and the build, typecheck and lint for the touched packages. A ready PR runs it; a new head invalidates previous head evidence, with one refinement: evidence binds to the patch, not only the commit. When a rebase or cherry-pick moves the head, compare `git patch-id` of the verified range with the new range; an identical patch-id keeps its check and review evidence, and only the integration with the new base needs fresh checks. A changed patch-id re-runs the affected set. Record the patch-id beside the revision wherever evidence is recorded for reuse. A merge queue may produce a different integration candidate that must pass its checks too.
 
 | Situation | What runs before merge |
 | --- | --- |
