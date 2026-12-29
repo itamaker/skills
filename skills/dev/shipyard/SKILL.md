@@ -53,6 +53,7 @@ A round ends only when its tickets are done, blocked on something only the user 
 - **Advisor:** answer the bounded question using current evidence. Remain read-only, return actionable findings, and finish without spawning helpers. Read [verification.md](references/verification.md) only when test/acceptance policy is the question.
 - **Merge / deploy / cleanup:** read [delivery.md](references/delivery.md) before publishing, merging, deploying, or deleting a task branch. Commit messages, PR bodies, and reports follow [writing.md](references/writing.md).
 - **Routing question:** when the user asks which setup fits a task, answer from [routing.md](references/routing.md): lane, playbook, roles, checks, and one ready-to-use instruction.
+- **Communication moves:** restating the goal, sharpening a request, catch-up reports, plain restatements, and teaching a change follow [communication.md](references/communication.md).
 - **Round close:** record each role's outcomes in the [role scorecard](references/scorecard.md) and act on its report before the lessons harvest; a fast-lane-only round has nothing to score.
 
 ## Rarely needed
@@ -63,6 +64,8 @@ Read these only when the request or the host calls for them:
 - **Changing a role's prompt** (`--persona...` commands): [commands.md](references/commands.md#role-prompt-commands).
 - **Ask-mode replacement** of a worker: the [timed notice and handoff procedure](references/replacement-window.md).
 - **Team design / CI placement:** [staffing.md](references/staffing.md), only when choosing roles or changing the pipeline.
+- **First task:** [guide.md](references/guide.md) walks one real task from init to round close.
+- **Automation:** [automation.md](references/automation.md) for intake triage the user installs explicitly; nothing starts on its own.
 - **Client setup:** [clients.md](references/clients.md) for installing native role assets, presets, or copies inside a project repository. Installation is an explicit setup step; loading the skill does not register roles or start a background scheduler.
 - **Muse host:** there is no `/shipyard` or `$shipyard` command; invocation is reading this file plus the references. See [muse.md](references/muse.md) for the host mapping.
 

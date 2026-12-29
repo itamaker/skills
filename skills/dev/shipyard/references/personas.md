@@ -15,3 +15,7 @@ Directly invoked roles with read-only tools can resolve a profile using file rea
 3. Look up a selected ID in the same config directory at `shipyard/personas/<id>.md` or by its exact `ID: <id>` line in the bundled profile directories. Accept only a valid profile ID from the command's ID format. If the selected file is missing or its contents disagree with the selected ID, report the unresolved selection. When the host cannot expose the configured root, ask the coordinator for the resolved path or identify the bundled fallback being used.
 
 Selections and custom profiles are shared by Claude Code and Codex for the same personal configuration directory. Profile selection never changes model settings or the tools available to a role.
+
+## Drafting a profile from working history
+
+When the user asks for a profile that matches how they actually work, mine evidence instead of inventing traits: past briefs they wrote, corrections they repeated, review comments, and round reports they approved. Extract habits with at least two independent instances each (how they scope, what evidence they demand, what they always delete, how they want bad news ordered), and cite the instances in the draft. Habits with one instance are marked as guesses for the user to strike. The draft is a profile like any other: it changes working style only, never gates, scope, or authorization, and it takes effect only when the user selects it through the role prompt commands.

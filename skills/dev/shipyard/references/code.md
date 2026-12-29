@@ -6,6 +6,8 @@ stated rules, formatter, and linter win over anything here; where the
 project is silent, this file decides, so workers do not improvise style per
 ticket and reviewers do not relitigate taste per diff.
 
+Language-specific extensions live in [code-languages.md](code-languages.md).
+
 Rules are numbered so a review finding can cite one (`code.md C7`) instead
 of arguing from preference. A citation still needs a concrete consequence
 in the diff at hand; a rule with no consequence here is a suggestion.

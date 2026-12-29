@@ -25,6 +25,7 @@ force a fit, and do not invent a playbook mid-round.
 | [Session handoff](session-handoff.md) | Pausing in-flight work cleanly, or resuming another agent's. |
 | [Bakeoff](bakeoff.md) | A contested approach: parallel attempts against one bar, keep the best parts. |
 | [Eval](eval.md) | Changing a skill or prompt: measure the behavior change blinded, or revert. |
+| [Formal verification](formal-verification.md) | A property tests cannot reach: races, retries, state machines, parsers. |
 
 ## Rules every playbook inherits
 

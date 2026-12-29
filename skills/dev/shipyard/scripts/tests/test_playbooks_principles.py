@@ -9,7 +9,7 @@ SKILL = Path(__file__).resolve().parents[2]
 REFERENCES = SKILL / 'references'
 PLAYBOOKS = REFERENCES / 'playbooks'
 EXPECTED = ('bug-fix', 'perf', 'feature', 'refactoring', 'investigation',
-            'session-handoff', 'bakeoff', 'eval')
+            'session-handoff', 'bakeoff', 'eval', 'formal-verification')
 
 
 def links(text):
@@ -69,7 +69,9 @@ class PlaybooksPrinciplesTests(unittest.TestCase):
     def test_relative_links_resolve(self):
         files = [SKILL / 'SKILL.md', REFERENCES / 'principles.md',
                  REFERENCES / 'code.md', REFERENCES / 'writing.md',
-                 REFERENCES / 'routing.md', PLAYBOOKS / 'README.md']
+                 REFERENCES / 'routing.md', REFERENCES / 'communication.md',
+                 REFERENCES / 'code-languages.md', REFERENCES / 'guide.md',
+                 REFERENCES / 'automation.md', PLAYBOOKS / 'README.md']
         files += [PLAYBOOKS / f'{name}.md' for name in EXPECTED]
         for path in files:
             for target in links(path.read_text()):

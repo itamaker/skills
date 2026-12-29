@@ -29,6 +29,7 @@ its lane moves up mid-round; the ticket records the move.
 | Pausing or resuming in-flight work | [Session handoff](playbooks/session-handoff.md) |
 | A contested approach worth parallel attempts | [Bakeoff](playbooks/bakeoff.md) |
 | Editing Shipyard, a skill, or a prompt | [Eval](playbooks/eval.md) |
+| A race, retry, or state-machine property | [Formal verification](playbooks/formal-verification.md) |
 | None of these | No playbook; lane rules alone |
 
 ## Roles by lane
