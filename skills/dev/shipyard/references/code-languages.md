@@ -19,6 +19,14 @@ until a project records its own extension beside its verify guide.
   console output.
 - No default exports where the codebase uses named ones; module
   boundaries follow the package's existing seams.
+- Branded types for identifiers that must not mix (user IDs, order IDs,
+  currency amounts); a raw `string` or `number` crossing a boundary
+  with a meaning attached gets a brand or a wrapper.
+- Exhaustiveness is checked, not hoped for: switches over unions end in
+  a `never` assertion so a new variant fails compilation at every site
+  that must handle it.
+- Generics earn their parameters: a type parameter used once is a
+  concrete type wearing a costume.
 
 ## Go
 

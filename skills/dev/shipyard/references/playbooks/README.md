@@ -31,6 +31,14 @@ directory through the normal review path.
 | [Bakeoff](bakeoff.md) | A contested approach: parallel attempts against one bar, keep the best parts. |
 | [Eval](eval.md) | Changing a skill or prompt: measure the behavior change blinded, or revert. |
 | [Formal verification](formal-verification.md) | A property tests cannot reach: races, retries, state machines, parsers. |
+| [Hillclimb](hillclimb.md) | Sustained improvement of one metric toward a target. |
+| [Runtime forensics](runtime-forensics.md) | A live symptom with no reproduction yet. |
+| [Trace forensics](trace-forensics.md) | Diagnosing from a captured profile or trace. |
+| [Visual parity](visual-parity.md) | Making one implementation match another visually. |
+| [PR shepherd](pr-shepherd.md) | Driving an existing PR or stack to merge-ready. |
+| [Land a stack](land-stack.md) | Landing dependent PRs, verified run first. |
+| [Multi-phase plan](multi-phase.md) | Work spanning phases or stacked PRs. |
+| [Autopilot](autopilot.md) | Several independent PRs, one owner each, to merge-ready or merged. |
 
 ## Rules every playbook inherits
 

@@ -9,7 +9,10 @@ SKILL = Path(__file__).resolve().parents[2]
 REFERENCES = SKILL / 'references'
 PLAYBOOKS = REFERENCES / 'playbooks'
 EXPECTED = ('bug-fix', 'perf', 'feature', 'refactoring', 'investigation',
-            'session-handoff', 'bakeoff', 'eval', 'formal-verification')
+            'session-handoff', 'bakeoff', 'eval', 'formal-verification',
+            'hillclimb', 'runtime-forensics', 'trace-forensics',
+            'visual-parity', 'pr-shepherd', 'land-stack', 'multi-phase',
+            'autopilot')
 
 
 def links(text):

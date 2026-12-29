@@ -30,6 +30,14 @@ its lane moves up mid-round; the ticket records the move.
 | A contested approach worth parallel attempts | [Bakeoff](playbooks/bakeoff.md) |
 | Editing Shipyard, a skill, or a prompt | [Eval](playbooks/eval.md) |
 | A race, retry, or state-machine property | [Formal verification](playbooks/formal-verification.md) |
+| One metric to improve over many attempts | [Hillclimb](playbooks/hillclimb.md) |
+| A live symptom, no reproduction | [Runtime forensics](playbooks/runtime-forensics.md) |
+| A profile or trace to diagnose | [Trace forensics](playbooks/trace-forensics.md) |
+| UI that must match a reference | [Visual parity](playbooks/visual-parity.md) |
+| An existing PR to drive to ready | [PR shepherd](playbooks/pr-shepherd.md) |
+| A stack to land | [Land a stack](playbooks/land-stack.md) |
+| Work spanning phases | [Multi-phase plan](playbooks/multi-phase.md) |
+| Several independent PRs at once | [Autopilot](playbooks/autopilot.md) |
 | None of these | No playbook; lane rules alone |
 
 ## Roles by lane
