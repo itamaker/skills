@@ -8,7 +8,7 @@ For the optional native roles, choose a direct global skill installation instead
 npx skills@latest add itamaker/skills --skill=shipyard
 ```
 
-Select **Global** installation scope and the clients you use when asked. For setup with `--client both`, select both Codex and Claude Code. Project scope does not satisfy the native adapters' user-global paths. Codex's personal entry is `~/.agents/skills/shipyard/SKILL.md`; Claude's is `~/.claude/skills/shipyard/SKILL.md`. For noninteractive installs, explicitly add `-g` as well as your client selections; `--yes` alone defaults to project scope. For a maintainer checkout, the repository's `scripts/link-skills.sh` links all eligible skills, including this one, into both directories; inspect existing links before running it because that script replaces existing destinations. Pick one installation route to avoid duplicate skill discovery.
+Select **Global** installation scope and the clients you use when asked. For setup with `--client both`, select both Codex and Claude Code. Project scope does not satisfy the native adapters' user-global paths. Codex's personal entry is `~/.agents/skills/shipyard/SKILL.md`; Claude's is `~/.claude/skills/shipyard/SKILL.md`. For noninteractive installs, explicitly add `-g` as well as your client selections; `--yes` alone defaults to project scope. For a maintainer checkout, the repository's `scripts/link-skills.sh` links all eligible skills, including this one, into both directories; inspect existing links before running it because that script replaces existing destinations. An existing symlink is replaced; a real directory or file is first moved to a `skills-backups` directory next to that skills directory (for example `~/.claude/skills-backups/`), and the script prints where. Pick one installation route to avoid duplicate skill discovery.
 
 Publication and installation are managed by the skills repository. Native role sources are part of this skill, not a separate dotfiles dependency. Installing the Claude plugin makes the skill available; native role installation remains an explicit setup step through the direct global route above.
 
@@ -39,12 +39,13 @@ And `.claude/hooks/install-shipyard.sh` (executable):
 # local machines already have it from the plugin or ~/.claude/skills.
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0
 cd "$CLAUDE_PROJECT_DIR" || exit 0
-npx -y skills@latest add itamaker/skills --skill shipyard -a claude-code -y --copy >/dev/null 2>&1 \
-  || echo "Shipyard install failed; continuing without it" >&2
-exit 0
+# Stdout of a SessionStart hook enters Claude's context, so send the log to stderr.
+npx -y skills@latest add itamaker/skills --skill shipyard -a claude-code -y --copy >&2 && exit 0
+echo "Shipyard install failed; continuing without it" >&2
+exit 1
 ```
 
-Add `.claude/skills/shipyard/` and `skills-lock.json` to `.gitignore`. The hook needs network access to npm and GitHub; when it fails, the session starts without the skill and says so.
+Add `.claude/skills/shipyard/` and `skills-lock.json` to `.gitignore`. The hook needs network access to npm and GitHub; when it fails, the hook exits 1, which does not block the session: it starts without the skill, and Claude Code shows the hook failure with the install log. After a successful install the log is in Claude Code's debug log.
 
 ## Copies inside a project repository
 

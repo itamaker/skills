@@ -9,6 +9,11 @@ set -euo pipefail
 #   - ~/.agents/skills: Codex and other Agent Skills-compatible harnesses
 # Each entry is a symlink into this repo, so a `git pull` is all that's needed
 # to keep installed skills up to date.
+#
+# An existing symlink with a skill's name is replaced. A real directory or file
+# is moved to a `skills-backups` directory beside the skills directory (e.g.
+# ~/.claude/skills-backups/), not inside it, where a harness would discover the
+# backup as a second copy of the skill. Backups are never overwritten or deleted.
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 DESTS=("$HOME/.claude/skills" "$HOME/.agents/skills")
@@ -51,7 +56,12 @@ for DEST in "${DESTS[@]}"; do
     target="$DEST/$name"
 
     if [ -e "$target" ] && [ ! -L "$target" ]; then
-      rm -rf "$target"
+      backups="$(dirname "$DEST")/skills-backups"
+      mkdir -p "$backups"
+      # mktemp gives each backup its own directory, so reruns never collide.
+      backup="$(mktemp -d "$backups/$name.$(date +%Y%m%d-%H%M%S).XXXXXX")/$name"
+      mv "$target" "$backup"
+      echo "backed up $target -> $backup"
     fi
 
     ln -sfn "$src" "$target"
